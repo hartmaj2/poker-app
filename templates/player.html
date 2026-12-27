@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101210">
+  <title>Table · Your stack</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/player.js"></script>
+</head>
+<body class="player-body">
+  <main id="join-screen" class="join-screen" hidden>
+    <div class="wordmark">TABLE<span class="brand-dot"></span></div>
+    <div class="join-heading"><span class="eyebrow">PHYSICAL CARDS. DIGITAL CHIPS.</span><h1>Take a seat.</h1><p>Your phone is your stack.</p></div>
+    <form id="join-form" class="join-form">
+      <label for="nickname">YOUR NAME</label>
+      <input id="nickname" name="nickname" autocomplete="nickname" placeholder="Nickname" maxlength="24" required>
+      <div id="join-stack-field"><label for="starting-stack">STARTING STACK</label><input id="starting-stack" name="stack" type="number" inputmode="numeric" min="1" max="9999999999" step="1" value="1000" required></div>
+      <button id="join-button" class="positive" type="submit">JOIN TABLE <span aria-hidden="true">↗</span></button>
+      <p id="join-message" class="form-message" role="status"></p>
+    </form>
+    <p class="join-footer">ONE TABLE. ALL TOGETHER.</p>
+  </main>
+  <main id="scoreboard" class="scoreboard" hidden>
+    <header class="player-header"><div class="player-identity"><span id="player-name"></span><span id="badges" class="badges"></span></div><button id="screen-settings" class="screen-button" aria-label="Screen and vibration settings" title="Screen settings">☀</button></header>
+    <div id="connection-warning" class="connection-warning" role="status" hidden>RECONNECTING · ACTIONS DISABLED</div>
+    <div class="score-numbers">
+      <section class="stack-number"><h2>STACK</h2><div id="stack-amount" class="stack-amount">0</div></section>
+      <section class="bet-number"><h2>BET</h2><div id="bet-amount" class="bet-amount">0</div></section>
+    </div>
+    <footer class="player-footer"><div id="player-status" class="player-status" role="status"></div><div id="player-actions" class="player-actions"></div><button id="dealer-open" class="dealer-open positive" hidden>DEALER</button><p id="player-error" class="player-error" role="alert" hidden></p></footer>
+  </main>
+  <dialog id="dealer-dialog" class="dealer-dialog" aria-labelledby="dealer-title">
+    <div class="dialog-heading"><span class="eyebrow">YOU’RE THE DEALER</span><button id="dealer-close" class="icon-button" aria-label="Close dealer instructions">×</button></div>
+    <h2 id="dealer-title"></h2>
+    <p id="dealer-detail"></p>
+    <div id="dealer-content"></div>
+    <p id="dealer-connection" class="connection-warning" role="status" hidden>RECONNECTING · WAIT TO CONFIRM</p>
+    <p id="dealer-error" class="player-error" role="alert" hidden></p>
+    <div class="dealer-controls"><button id="dealer-back" hidden>EDIT WINNERS</button><button id="dealer-confirm" class="positive"></button></div>
+  </dialog>
+  <dialog id="wager-dialog" class="wager-dialog">
+    <form method="dialog" id="wager-form">
+      <div class="dialog-heading"><h2 id="wager-title">RAISE TO</h2><button class="icon-button" value="cancel" formnovalidate aria-label="Cancel bet">×</button></div>
+      <div id="wager-limits" class="wager-limits"></div>
+      <input id="wager-amount" class="wager-amount" aria-label="Total bet" inputmode="none" readonly value="0">
+      <div class="wager-preview"><span>ADD <strong id="wager-add">0</strong></span><span>STACK AFTER <strong id="wager-after">0</strong></span></div>
+      <div class="wager-shortcuts"><button id="wager-min" type="button">MINIMUM</button><button id="wager-max" type="button">ALL-IN</button></div>
+      <div id="keypad" class="keypad" aria-label="Numeric keypad"><button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button><button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button><button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button><button type="button" data-key="clear" aria-label="Clear amount">C</button><button type="button" data-key="0">0</button><button type="button" data-key="back" aria-label="Backspace">⌫</button></div>
+      <button id="wager-confirm" class="positive wager-confirm" type="button">CONFIRM</button>
+      <button class="text-button cancel-wager" value="cancel" formnovalidate>CANCEL</button>
+    </form>
+  </dialog>
+  <dialog id="confirm-dialog" class="confirm-dialog"><h2>Go all-in?</h2><p id="confirm-text"></p><div class="dialog-actions"><button id="confirm-cancel">CANCEL</button><button id="confirm-yes" class="positive">CONFIRM ALL-IN</button></div></dialog>
+  <dialog id="settings-dialog" class="confirm-dialog"><div class="dialog-heading"><h2>Keep your stack visible.</h2><button id="settings-close" class="icon-button" aria-label="Close settings">×</button></div><p id="wake-message"></p><p>On iPhone, set Settings → Display &amp; Brightness → Auto-Lock → Never. On Android, extend Screen timeout. Restore your usual setting after playing.</p><label class="toggle-label"><input id="vibration-toggle" type="checkbox"> Vibrate on my turn</label><button id="wake-retry" class="positive">KEEP SCREEN AWAKE</button></dialog>
+</body>
+</html>

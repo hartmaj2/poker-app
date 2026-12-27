@@ -1,0 +1,59 @@
+# Executed validation
+
+Tested on Apple Silicon macOS with Python 3.13.16, Playwright 1.66.1, Chromium and WebKit.
+
+## Final result
+
+```text
+235 passed, 1 warning in 130.39s
+```
+
+| Suite | Passing tests |
+| --- | ---: |
+| Standalone poker engine | 176 |
+| HTTP, WebSocket, authorization and persistence | 27 |
+| Chromium and WebKit browser integration | 32 |
+| **Total** | **235** |
+
+The engine suite includes 80 reproducible seeds running five complete hands each: **400 randomized hands**, with chip accounting and engine invariants checked after every transition. Simulations now confirm physical dealing gates as part of the hand flow. Failures include the seed for reproduction.
+
+## Dealer flow coverage
+
+- Hole cards and every board street block betting until **Cards dealt** is confirmed. Pending instructions survive state serialization, refresh, reconnection, pause/resume and server restart.
+- All-in runouts confirm the remaining flop, turn and river in order. Payouts cannot be previewed or settled before the required cards are confirmed.
+- Only the authenticated designated dealer can confirm deals, preview payouts, settle pots or start the incoming hand. Other players cannot impersonate the dealer or obtain administrative permissions.
+- A complete backend hand runs through settlement and dealer handoff using only player commands. Dealer instructions remain available after folding or going all-in. Rotation tests cover 2, 3, 6 and 10 seats, including sitting-out and busted seats.
+- Card confirmations reject stale revisions and duplicate submissions. A browser double-tap test verifies that confirming the flop cannot also confirm the turn.
+- Undo restores pending card instructions and the preceding betting state. Legacy saved manual-dealing pauses migrate into the new confirmation flow; older automatic-flow saves infer their already-exposed board.
+- Browser tests select tied winners, edit and review payouts, confirm side pots on an all-in dealer's phone, and start the next hand on the incoming dealer's phone. Host settlement remains covered as a fallback.
+
+The 32 browser tests use independent host/player contexts and real local Uvicorn servers. Scoreboards and numeric overlays cover **320×568, 375×667, 390×844, 430×932, 844×390 and 1440×900**. Additional dealer-popup checks cover small portrait and landscape screens, dismiss/reopen, refresh, offline confirmation blocking and reconnection. Tests verify page scrolling, number overflow, control bounds and JavaScript errors.
+
+Existing coverage includes betting rules, chip accounting, blind scheduling, per-pot eligibility, odd chips, out-of-turn actions, all-in confirmations, host management, pause, undo, recovery, collapsible host panels and session reset. Host tests verify full-width seats, enlarged names/stacks/bets, closed-by-default sidebars, sidebar closing controls, QR loading and six visible seats at 1440×900.
+
+Screenshots are saved in the ignored `artifacts/` directory. Dealer instructions at 320×568 and 844×390, single-pot payout review, and side-pot payout review were visually inspected. Single-pot previews show each award once; multiple-pot previews include per-pot awards and totals. Normal scoreboards remain dominated by stack and bet.
+
+## Commands actually run
+
+```sh
+.venv/bin/python -m pytest -m 'not browser' -q
+PLAYWRIGHT_BROWSERS_PATH=/private/tmp/poker-playwright .venv/bin/python -m pytest -q
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+```
+
+Ruff lint and formatting checks passed. The one warning is an upstream Starlette deprecation notice about its `httpx` TestClient adapter. It did not cause test failures.
+
+Tests use disposable databases. The user's runtime game database was not reset, played or settled during this update. Restart the normal application server and refresh the phone pages to load the updated backend and UI. Restart recovery still requires the host's explicit **Resume saved game** decision.
+
+Browser binaries in this development session use temporary storage. For setup on another machine, follow the dependency and browser installation commands in [README.md](README.md).
+
+## Unverified behavior and boundaries
+
+- No physical iPhone or Android device was used. Viewport emulation and desktop WebKit do not establish physical-device compatibility.
+- Phone-camera QR scanning, actual multi-device Wi-Fi connectivity, macOS firewall configuration, router client isolation, mobile vibration and persistent screen wake lock were not verified on physical hardware.
+- LAN HTTP generally cannot use the mobile Screen Wake Lock API. Manual screen-timeout settings are documented.
+- The laptop must stay running, awake and connected as the server. Routine gameplay can use phones; setup, corrections, rebuys, blind changes and restart recovery remain host operations.
+- Physical cards and winners are evaluated manually. Software undo cannot reverse exposed cards; the table must resolve physical dealing mistakes.
+- The app uses the moving-button home-game convention in [RULES.md](RULES.md), rather than a full tournament dead-button system.
+- One process and one active table per database. Internet deployment and multi-worker operation are unsupported.

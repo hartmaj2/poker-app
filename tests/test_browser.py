@@ -1,0 +1,549 @@
+"""Real server, real browsers, separate host/player browser contexts.
+
+Run with: pytest -m browser. Browser binaries are installed separately.
+Screenshots are written to artifacts/ (never committed).
+"""
+
+import socket
+import threading
+import time
+from pathlib import Path
+
+import pytest
+import uvicorn
+from playwright.sync_api import Error, expect, sync_playwright
+
+from poker.server import create_app
+
+pytestmark = pytest.mark.browser
+ARTIFACTS = Path(__file__).resolve().parent.parent / "artifacts"
+VIEWPORTS = [(320, 568), (375, 667), (390, 844), (430, 932), (844, 390), (1440, 900)]
+
+
+@pytest.fixture(scope="module", params=["chromium", "webkit"])
+def browser_instance(request):
+    with sync_playwright() as playwright:
+        try:
+            browser = getattr(playwright, request.param).launch()
+        except Error as exc:
+            if "Executable doesn't exist" in str(exc):
+                pytest.skip("Run python -m playwright install chromium webkit first")
+            raise
+        yield request.param, browser
+        browser.close()
+
+
+@pytest.fixture
+def live_table(tmp_path):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    app = create_app(tmp_path / "browser.sqlite3", url + "/")
+    server = uvicorn.Server(
+        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error", proxy_headers=False)
+    )
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 10
+    while not server.started:
+        if time.monotonic() > deadline:
+            raise RuntimeError("Test server did not start")
+        time.sleep(0.02)
+    yield url
+    server.should_exit = True
+    thread.join(timeout=10)
+
+
+class Players:
+    def __init__(self, browser, url):
+        self.browser, self.url = browser, url
+        self.contexts = []
+        self.pages = []
+        self.errors = []
+        self.host = self.new_page({"width": 1440, "height": 900})
+        self.host.goto(url + "/host")
+        expect(self.host.locator("#host-connection")).to_have_text("CONNECTED")
+
+    def new_page(self, viewport):
+        context = self.browser.new_context(viewport=viewport)
+        self.contexts.append(context)
+        page = context.new_page()
+        page.on("pageerror", lambda error: self.errors.append(str(error)))
+        return page
+
+    def create(self, stack=1000):
+        self.host.locator("#settings-toggle").click()
+        self.host.locator("#default-stack").fill(str(stack))
+        self.host.locator("#save-settings").click()
+        expect(self.host.locator("#players-panel")).to_be_visible()
+
+    def join(self, name, stack=1000, viewport=None):
+        page = self.new_page(viewport or {"width": 390, "height": 844})
+        self.pages.append(page)
+        page.goto(self.url + "/")
+        expect(page.locator("#join-button")).to_be_enabled()
+        page.locator("#nickname").fill(name)
+        page.locator("#starting-stack").fill(str(stack))
+        page.locator("#join-button").click()
+        expect(page.locator("#scoreboard")).to_be_visible()
+        expect(page.locator("#connection-warning")).to_be_hidden()
+        return page
+
+    def start(self):
+        self.host.locator("#start-hand").click()
+        expect(self.host.locator("#round-name")).to_have_text("PRE-FLOP")
+        self.confirm_deal()
+        expect(self.pages[0].locator("#player-status")).to_have_text("YOUR TURN")
+
+    def dealer_page(self):
+        state = self.state()["state"]
+        name = next(p["name"] for p in state["players"] if p["id"] == state["dealer"])
+        return next(
+            page for page in self.pages if page.locator("#player-name").text_content() == name
+        )
+
+    def confirm_deal(self):
+        expect(self.host.locator("#confirm-deal")).to_be_visible()
+        current = self.state()["state"]
+        stage = current["cards_pending"]
+        assert stage
+        dealer = self.dealer_page()
+        expect(dealer.locator("#dealer-dialog")).to_be_visible()
+        detail = (
+            "Deal face down, one at a time, starting left of you."
+            if stage == "hole"
+            else f"Burn 1 card, then deal the {stage} face up."
+        )
+        expect(dealer.locator("#dealer-detail")).to_have_text(detail)
+        expect(dealer.locator("#dealer-confirm")).to_be_enabled()
+        dealer.locator("#dealer-confirm").click()
+        dealer.wait_for_function(
+            "previous => !document.querySelector('#dealer-dialog').open || document.querySelector('#dealer-detail').textContent !== previous",
+            arg=detail,
+        )
+
+    def state(self):
+        return self.host.request.get(self.url + "/api/state?host=true").json()
+
+    def screenshot(self, page, name, full_page=True):
+        ARTIFACTS.mkdir(exist_ok=True)
+        page.screenshot(path=str(ARTIFACTS / name), full_page=full_page)
+
+    def close(self):
+        for context in reversed(self.contexts):
+            context.close()
+        assert not self.errors, self.errors
+
+
+@pytest.fixture
+def table(browser_instance, live_table):
+    name, browser = browser_instance
+    players = Players(browser, live_table)
+    yield name, players
+    players.close()
+
+
+def assert_fits(page):
+    dimensions = page.evaluate("""() => ({
+        width: innerWidth,height:innerHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        scrollHeight:document.documentElement.scrollHeight,
+        numbers:[...document.querySelectorAll('.stack-amount,.bet-amount')].map(e=>({
+            width:e.clientWidth,scroll:e.scrollWidth,size:parseFloat(getComputedStyle(e).fontSize)
+        })),
+        buttons:[...document.querySelectorAll('#player-actions button')].map(e=>({
+            rect:e.getBoundingClientRect().toJSON(),disabled:e.disabled
+        }))
+    })""")
+    assert dimensions["scrollHeight"] <= dimensions["height"] + 1, dimensions
+    assert dimensions["scrollWidth"] <= dimensions["width"], dimensions
+    for number in dimensions["numbers"]:
+        assert number["scroll"] <= number["width"] + 1, dimensions
+        assert number["size"] >= 32, dimensions
+    for button in dimensions["buttons"]:
+        assert button["rect"]["height"] >= 44
+        assert button["rect"]["bottom"] <= dimensions["height"]
+        assert button["rect"]["x"] >= 0
+        assert button["rect"]["right"] <= dimensions["width"]
+
+
+@pytest.mark.parametrize("viewport", VIEWPORTS, ids=lambda size: f"{size[0]}x{size[1]}")
+def test_responsive_scoreboard_and_overlay(table, viewport):
+    browser_name, players = table
+    players.create()
+    size = {"width": viewport[0], "height": viewport[1]}
+    alice = players.join("Alexandra", 9_999_999_999, size)
+    bob = players.join("Morgan", 1000, size)
+    players.screenshot(alice, f"{browser_name}-{viewport[0]}x{viewport[1]}-waiting.png")
+    players.start()
+    expect(alice.locator("#stack-amount")).to_have_text("9,999,999,994")
+    expect(bob.locator("#player-actions button")).to_have_count(0)
+    assert_fits(alice)
+    assert_fits(bob)
+    players.screenshot(alice, f"{browser_name}-{viewport[0]}x{viewport[1]}-turn.png")
+    alice.get_by_role("button", name="RAISE", exact=True).click()
+    expect(alice.locator("#wager-dialog")).to_be_visible()
+    alice.get_by_role("button", name="Clear amount").click()
+    expect(alice.locator("#wager-confirm")).to_be_disabled()
+    alice.locator('#keypad [data-key="3"]').click()
+    alice.locator('#keypad [data-key="0"]').click()
+    expect(alice.locator("#wager-confirm")).to_have_text("RAISE TO 30")
+    expect(alice.locator("#wager-add")).to_have_text("25")
+    expect(alice.locator("#wager-after")).to_have_text("9,999,999,969")
+    for selector in ["#wager-confirm", '#keypad [data-key="0"]', ".cancel-wager"]:
+        rect = alice.locator(selector).bounding_box()
+        assert rect and rect["y"] >= 0 and rect["y"] + rect["height"] <= viewport[1], rect
+    players.screenshot(alice, f"{browser_name}-{viewport[0]}x{viewport[1]}-overlay.png")
+    alice.locator("#wager-confirm").click()
+    expect(alice.locator("#bet-amount")).to_have_text("30")
+    expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
+    expect(bob.get_by_role("button", name="CALL 20", exact=True)).to_be_visible()
+    assert_fits(alice)
+
+
+def test_complete_hand_join_to_split_payout(table):
+    browser_name, players = table
+    players.create()
+    alice = players.join("Alice")
+    bob = players.join("Bob")
+    players.screenshot(players.host, f"{browser_name}-host-lobby.png")
+    players.start()
+    alice.get_by_role("button", name="CALL 5", exact=True).click()
+    expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
+    bob.get_by_role("button", name="CHECK", exact=True).click()
+    expect(players.host.locator("#round-name")).to_have_text("FLOP")
+    expect(players.host.locator("#flow-description")).to_contain_text("deal the flop face up.")
+    expect(players.host.locator("#advance-round")).to_have_count(0)
+    players.screenshot(players.host, f"{browser_name}-host-dealing.png")
+    for phase in ["FLOP", "TURN", "RIVER"]:
+        expect(players.host.locator("#round-name")).to_have_text(phase)
+        players.confirm_deal()
+        expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
+        expect(bob.locator("#bet-amount")).to_have_text("0")
+        bob.get_by_role("button", name="CHECK", exact=True).click()
+        expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
+        alice.get_by_role("button", name="CHECK", exact=True).click()
+    expect(alice.locator("#dealer-title")).to_have_text("Who won?")
+    alice.locator("#dealer-content input").nth(0).check()
+    alice.locator("#dealer-content input").nth(1).check()
+    alice.locator("#dealer-confirm").click()
+    expect(alice.locator("#dealer-title")).to_have_text("Confirm payouts")
+    expect(alice.locator("#dealer-content")).to_contain_text("+10")
+    alice.locator("#dealer-back").click()
+    expect(alice.locator("#dealer-content input:checked")).to_have_count(2)
+    alice.locator("#dealer-confirm").click()
+    expect(alice.locator("#dealer-title")).to_have_text("Confirm payouts")
+    expect(alice.locator("#dealer-confirm")).to_be_enabled()
+    players.screenshot(alice, f"{browser_name}-dealer-payout.png", full_page=False)
+    alice.locator("#dealer-confirm").click()
+    expect(players.host.locator("#round-name")).to_have_text("HAND COMPLETE")
+    expect(alice.locator("#stack-amount")).to_have_text("1,000")
+    expect(bob.locator("#stack-amount")).to_have_text("1,000")
+    expect(alice.locator("#player-status")).to_have_text("HAND COMPLETE")
+    assert sum(p["stack"] for p in players.state()["state"]["players"]) == 2000
+    expect(bob.locator("#dealer-title")).to_have_text("Ready to deal?")
+    bob.locator("#dealer-confirm").click()
+    players.confirm_deal()
+    expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
+    expect(bob.locator("#badges")).to_have_text("DSB")
+
+
+def test_three_player_all_ins_side_pots_and_confirmation(table):
+    browser_name, players = table
+    players.create()
+    alice = players.join("Alice", 100)
+    bob = players.join("Bob", 200)
+    carol = players.join("Carol", 300)
+    players.start()
+    alice.get_by_role("button", name="ALL-IN", exact=True).click()
+    expect(alice.locator("#confirm-dialog")).to_be_visible()
+    assert players.state()["state"]["players"][0]["stack"] == 100
+    alice.locator("#confirm-cancel").click()
+    expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
+    alice.get_by_role("button", name="ALL-IN", exact=True).click()
+    alice.locator("#confirm-yes").click()
+    expect(alice.locator("#player-status")).to_have_text("ALL-IN")
+    expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
+    bob.get_by_role("button", name="ALL-IN", exact=True).click()
+    bob.locator("#confirm-yes").click()
+    expect(carol.locator("#player-status")).to_have_text("YOUR TURN")
+    carol.get_by_role("button", name="CALL 190", exact=True).click()
+    expect(players.host.locator("#round-name")).to_have_text("SHOWDOWN")
+    assert players.state()["state"]["total_pot"] == 500
+    expect(carol.locator("#stack-amount")).to_have_text("100")
+    for stage in ["flop", "turn", "river"]:
+        assert players.state()["state"]["cards_pending"] == stage
+        expect(players.host.locator("#showdown-panel")).to_be_hidden()
+        players.screenshot(alice, f"{browser_name}-dealer-all-in-{stage}.png", full_page=False)
+        players.confirm_deal()
+    players.screenshot(alice, f"{browser_name}-all-in.png")
+    expect(alice.locator("#dealer-content fieldset")).to_have_count(2)
+    alice.locator("#dealer-content fieldset").nth(0).locator("input").nth(0).check()
+    alice.locator("#dealer-content fieldset").nth(1).locator("input").nth(1).check()
+    alice.locator("#dealer-confirm").click()
+    expect(alice.locator("#dealer-title")).to_have_text("Confirm payouts")
+    expect(alice.locator("#dealer-content")).to_contain_text("TOTAL RECEIVED")
+    expect(alice.locator("#dealer-confirm")).to_be_enabled()
+    players.screenshot(alice, f"{browser_name}-dealer-side-pot-payout.png", full_page=False)
+    alice.locator("#dealer-confirm").click()
+    expect(alice.locator("#stack-amount")).to_have_text("300")
+    expect(bob.locator("#stack-amount")).to_have_text("0")
+    expect(carol.locator("#stack-amount")).to_have_text("300")
+
+
+def test_host_controls_undo_management_and_folded_state(table):
+    browser_name, players = table
+    players.create()
+    alice = players.join("Alice")
+    bob = players.join("Bob")
+    carol = players.join("Carol")
+    # Seating and initial dealer controls work before the game.
+    players.host.get_by_role("button", name="Choose Bob as dealer").click()
+    expect(players.host.get_by_role("button", name="Choose Bob as dealer")).to_have_class(
+        "dealer-select selected"
+    )
+    players.host.get_by_role("button", name="Choose Alice as dealer").click()
+    players.start()
+    players.host.locator("#pause-button").click()
+    expect(alice.locator("#player-status")).to_have_text("GAME PAUSED")
+    expect(alice.locator("#player-actions button")).to_have_count(0)
+    players.host.locator("#pause-button").click()
+    expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
+    alice.get_by_role("button", name="RAISE", exact=True).click()
+    alice.locator("#wager-min").click()
+    alice.locator("#wager-confirm").click()
+    expect(alice.locator("#bet-amount")).to_have_text("20")
+    players.host.locator("#undo-button").click()
+    players.host.locator("#host-confirm-yes").click()
+    expect(alice.locator("#bet-amount")).to_have_text("0")
+    expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
+    alice.get_by_role("button", name="FOLD", exact=True).click()
+    expect(alice.locator("#player-status")).to_have_text("FOLDED")
+    players.screenshot(alice, f"{browser_name}-folded.png")
+    bob.get_by_role("button", name="FOLD", exact=True).click()
+    expect(carol.locator("#player-status")).to_have_text("HAND COMPLETE")
+    players.host.get_by_role("button", name="Manage Bob", exact=True).click()
+    players.host.locator("#manage-amount").fill("100")
+    players.host.locator("#rebuy-player").click()
+    players.host.locator("#host-confirm-yes").click()
+    expect(bob.locator("#stack-amount")).to_have_text("1,095")
+    players.host.get_by_role("button", name="Manage Bob", exact=True).click()
+    players.host.locator("#sit-out-player").click()
+    expect(bob.locator("#player-status")).to_have_text("SITTING OUT")
+    players.screenshot(bob, f"{browser_name}-sitting-out.png")
+    players.host.locator("#start-hand").click()
+    expect(players.host.locator("#round-name")).to_have_text("PRE-FLOP")
+    assert not players.state()["state"]["players"][1]["in_hand"]
+
+
+def test_reconnection_refresh_and_session_recovery(table):
+    browser_name, players = table
+    players.create()
+    alice = players.join("Alice")
+    bob = players.join("Bob")
+    players.start()
+    alice.context.set_offline(True)
+    # A local socket can take one heartbeat to detect a vanished connection.
+    expect(alice.locator("#connection-warning")).to_be_visible(timeout=45000)
+    expect(alice.get_by_role("button", name="CALL 5", exact=True)).to_be_disabled()
+    assert players.state()["state"]["players"][0]["folded"] is False
+    players.screenshot(alice, f"{browser_name}-disconnected.png")
+    alice.context.set_offline(False)
+    expect(alice.locator("#connection-warning")).to_be_hidden(timeout=15000)
+    expect(alice.get_by_role("button", name="CALL 5", exact=True)).to_be_enabled()
+    alice.reload()
+    expect(alice.locator("#player-name")).to_have_text("Alice")
+    expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
+    # Recovery is initiated through real host controls and redeemed in a new context.
+    players.host.get_by_role("button", name="Manage Alice", exact=True).click()
+    players.host.locator("#recover-player").click()
+    players.host.locator("#host-confirm-yes").click()
+    expect(players.host.locator("#recovery-result")).to_be_visible()
+    link = players.host.locator("#recovery-url").input_value()
+    replacement = players.new_page({"width": 375, "height": 667})
+    replacement.goto(link)
+    expect(replacement.locator("#player-name")).to_have_text("Alice")
+    expect(replacement.locator("#player-status")).to_have_text("YOUR TURN")
+    expect(alice.locator("#join-screen")).to_be_visible(timeout=15000)
+    replacement.get_by_role("button", name="CALL 5", exact=True).click()
+    expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
+
+
+def test_lobby_end_reset_and_draft_buyin_preservation(table):
+    _, players = table
+    players.create()
+    alice = players.join("Alice")
+    bob = players.new_page({"width": 390, "height": 844})
+    bob.goto(players.url + "/")
+    expect(bob.locator("#join-button")).to_be_enabled()
+    bob.locator("#starting-stack").fill("4321")
+    bob.locator("#nickname").fill("Bob")
+    # A presence broadcast must not replace a personal buy-in draft.
+    alice.reload()
+    expect(alice.locator("#player-name")).to_have_text("Alice")
+    expect(bob.locator("#starting-stack")).to_have_value("4321")
+    bob.locator("#join-button").click()
+    expect(bob.locator("#stack-amount")).to_have_text("4,321")
+    players.host.locator("#end-button").click()
+    players.host.locator("#host-confirm-yes").click()
+    expect(alice.locator("#player-status")).to_have_text("GAME ENDED")
+    players.host.locator("#settings-toggle").click()
+    players.host.locator("#default-stack").fill("500")
+    players.host.locator("#save-settings").click()
+    players.host.locator("#host-confirm-yes").click()
+    expect(players.host.locator("#player-count")).to_have_text("0 / 10")
+    expect(alice.locator("#join-screen")).to_be_visible(timeout=15000)
+    assert players.state()["state"]["chip_supply"] == 0
+
+
+def test_minimal_host_has_full_width_seats_and_collapsible_panels(table):
+    browser_name, players = table
+    players.create()
+    for name in ["Alice", "Bob", "Carol", "Drew", "Eli", "Frank"]:
+        players.join(name)
+    players.host.locator("#start-hand").click()
+    expect(players.host.locator("#round-name")).to_have_text("PRE-FLOP")
+    expect(players.host.locator("#join-sidebar")).to_be_hidden()
+    expect(players.host.locator("#settings-sidebar")).to_be_hidden()
+    expect(players.host.locator("#side-pots-panel, .table-notes, .sidebar-footer")).to_have_count(0)
+    expect(players.host.locator("#history-list")).to_be_visible()
+    width = players.host.locator("#players-panel").bounding_box()["width"]
+    assert width >= 1250
+    sizes = players.host.evaluate("""() => ({
+        name:parseFloat(getComputedStyle(document.querySelector('.seat-person strong')).fontSize),
+        stack:parseFloat(getComputedStyle(document.querySelector('.table-stack')).fontSize),
+        bet:parseFloat(getComputedStyle(document.querySelector('.table-bet')).fontSize)
+    })""")
+    assert sizes["name"] >= 24 and sizes["stack"] >= 30 and sizes["bet"] >= 28
+    last_seat = players.host.locator("#players-list tr").last.bounding_box()
+    assert last_seat["y"] + last_seat["height"] <= 900
+    players.screenshot(players.host, f"{browser_name}-host-six-seats.png")
+    players.host.locator("#join-toggle").click()
+    expect(players.host.locator("#join-sidebar")).to_be_visible()
+    expect(players.host.locator("#join-toggle")).to_have_attribute("aria-expanded", "true")
+    assert players.host.locator("#joining-qr").evaluate("el => el.complete && el.naturalWidth > 0")
+    assert players.host.locator("#players-panel").bounding_box()["width"] == width
+    players.screenshot(players.host, f"{browser_name}-host-join-sidebar.png", full_page=False)
+    players.host.keyboard.press("Escape")
+    expect(players.host.locator("#join-toggle")).to_have_attribute("aria-expanded", "false")
+    players.host.locator("#settings-toggle").click()
+    expect(players.host.locator("#settings-sidebar")).to_be_visible()
+    expect(players.host.locator("#buyin-settings")).to_be_hidden()
+    expect(players.host.locator("#default-stack")).to_be_disabled()
+    players.host.get_by_role("button", name="Close settings sidebar").click()
+    expect(players.host.locator("#settings-sidebar")).to_be_hidden()
+    players.host.locator("#join-toggle").click()
+    players.host.mouse.click(10, 100)
+    expect(players.host.locator("#join-sidebar")).to_be_hidden()
+
+
+def test_host_changes_blinds_for_next_hand_without_changing_live_actions(table):
+    browser_name, players = table
+    players.create()
+    alice = players.join("Alice")
+    bob = players.join("Bob")
+    players.start()
+    alice.get_by_role("button", name="CALL 5", exact=True).click()
+    expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
+    players.host.locator("#settings-toggle").click()
+    players.host.locator("#small-blind").fill("30")
+    players.host.locator("#big-blind").fill("20")
+    players.host.locator("#save-settings").click()
+    expect(players.host.locator("#settings-error")).to_have_text(
+        "Small blind cannot exceed big blind."
+    )
+    expect(players.host.locator("#settings-sidebar")).to_be_visible()
+    players.host.locator("#small-blind").fill("10")
+    players.host.locator("#big-blind").fill("20")
+    players.host.locator("#save-settings").click()
+    expect(players.host.locator("#settings-sidebar")).to_be_hidden()
+    expect(players.host.locator("#host-subtitle")).to_contain_text("Next hand: 10 / 20")
+    players.host.locator("#undo-button").click()
+    players.host.locator("#host-confirm-yes").click()
+    expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
+    assert players.state()["state"]["pending_blinds"] == {"small_blind": 10, "big_blind": 20}
+    alice.get_by_role("button", name="RAISE", exact=True).click()
+    expect(alice.locator("#wager-limits")).to_contain_text("MIN 20")
+    alice.locator(".cancel-wager").click()
+    alice.get_by_role("button", name="CALL 5", exact=True).click()
+    bob.get_by_role("button", name="CHECK", exact=True).click()
+    expect(players.host.locator("#round-name")).to_have_text("FLOP")
+    players.confirm_deal()
+    bob.get_by_role("button", name="BET", exact=True).click()
+    expect(bob.locator("#wager-limits")).to_contain_text("MIN 10")
+    bob.locator(".cancel-wager").click()
+    players.host.locator("#settings-toggle").click()
+    expect(players.host.locator("#blind-current")).to_have_text("Current blinds 5 / 10")
+    expect(players.host.locator("#blind-scheduled")).to_have_text("Next hand 10 / 20")
+    players.screenshot(players.host, f"{browser_name}-host-blind-sidebar.png", full_page=False)
+    players.host.get_by_role("button", name="Close settings sidebar").click()
+    for phase in ["FLOP", "TURN", "RIVER"]:
+        expect(players.host.locator("#round-name")).to_have_text(phase)
+        if phase != "FLOP":
+            players.confirm_deal()
+        bob.get_by_role("button", name="CHECK", exact=True).click()
+        alice.get_by_role("button", name="CHECK", exact=True).click()
+    expect(players.host.locator("#showdown-panel")).to_be_visible()
+    players.host.locator("#pot-winners input").nth(0).check()
+    players.host.locator("#preview-payout").click()
+    players.host.locator("#payout-confirm").click()
+    players.host.locator("#start-hand").click()
+    players.confirm_deal()
+    expect(bob.get_by_role("button", name="CALL 10", exact=True)).to_be_visible()
+    expect(players.host.locator("#current-bet")).to_have_text("20")
+    next_hand = players.state()["state"]
+    assert next_hand["pending_blinds"] is None
+    assert next_hand["config"]["big_blind"] == 20
+    assert next_hand["players"][0]["bet"] == 20
+    assert next_hand["players"][1]["bet"] == 10
+
+
+@pytest.mark.parametrize("viewport", [(320, 568), (844, 390)])
+def test_dealer_popup_reopens_and_blocks_betting_after_refresh(table, viewport):
+    browser_name, players = table
+    players.create()
+    alice = players.join("Alice", viewport={"width": viewport[0], "height": viewport[1]})
+    bob = players.join("Bob")
+    expect(alice.locator("#dealer-title")).to_have_text("Ready to deal?")
+    alice.locator("#dealer-confirm").click()
+    expect(alice.locator("#dealer-title")).to_have_text("Deal 2 cards each")
+    expect(alice.locator("#player-actions button")).to_have_count(0)
+    expect(bob.locator("#player-actions button")).to_have_count(0)
+    expect(bob.locator("#dealer-open")).to_be_hidden()
+    alice.locator("#dealer-close").click()
+    expect(alice.locator("#dealer-open")).to_be_visible()
+    assert_fits(alice)
+    alice.reload()
+    expect(alice.locator("#dealer-dialog")).to_be_visible()
+    expect(alice.locator("#dealer-title")).to_have_text("Deal 2 cards each")
+    controls = alice.locator("#dealer-confirm").bounding_box()
+    assert controls["y"] >= 0 and controls["y"] + controls["height"] <= viewport[1]
+    players.screenshot(
+        alice, f"{browser_name}-dealer-{viewport[0]}x{viewport[1]}.png", full_page=False
+    )
+    alice.context.set_offline(True)
+    expect(alice.locator("#dealer-confirm")).to_be_disabled(timeout=45000)
+    expect(alice.locator("#dealer-connection")).to_be_visible()
+    alice.context.set_offline(False)
+    expect(alice.locator("#dealer-confirm")).to_be_enabled(timeout=15000)
+    players.confirm_deal()
+    expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
+
+
+def test_dealer_double_tap_does_not_confirm_two_runout_streets(table):
+    _, players = table
+    players.create()
+    alice = players.join("Alice", 100)
+    bob = players.join("Bob", 100)
+    players.start()
+    alice.get_by_role("button", name="ALL-IN", exact=True).click()
+    alice.locator("#confirm-yes").click()
+    bob.get_by_role("button", name="CALL 90", exact=True).click()
+    bob.locator("#confirm-yes").click()
+    expect(alice.locator("#dealer-title")).to_have_text("Deal 3 cards")
+    expect(alice.locator("#dealer-confirm")).to_be_enabled()
+    alice.locator("#dealer-confirm").dblclick(delay=80)
+    expect(alice.locator("#dealer-detail")).to_have_text("Burn 1 card, then deal the turn face up.")
+    assert players.state()["state"]["cards_pending"] == "turn"
+    assert players.state()["state"]["board_cards"] == 3

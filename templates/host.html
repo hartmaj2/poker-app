@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f4ef">
+  <title>Table · Host dashboard</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/host.js"></script>
+</head>
+<body class="host-body">
+  <header class="host-header">
+    <a class="wordmark" href="/host">TABLE<span class="brand-dot"></span></a>
+    <span class="header-divider"></span><span class="header-caption">HOST</span>
+    <nav class="host-panels" aria-label="Table panels">
+      <button id="join-toggle" aria-controls="join-sidebar" aria-expanded="false">JOIN QR</button>
+      <button id="settings-toggle" aria-controls="settings-sidebar" aria-expanded="false">SETTINGS</button>
+    </nav>
+    <span id="host-connection" class="connection-pill">CONNECTING</span>
+  </header>
+  <main class="host-main">
+    <h1 class="sr-only">Poker table</h1>
+    <div id="host-error" class="host-error" role="alert" hidden></div>
+    <section id="resume-banner" class="resume-banner" hidden>
+      <div><h2>Resume your table</h2><p>Stacks, turn order and undo history are saved.</p></div>
+      <button id="resume-button" class="positive">RESUME SAVED GAME</button>
+    </section>
+    <section class="host-toolbar">
+      <p id="host-subtitle">Create a game to get started.</p>
+      <div class="host-top-actions" id="host-top-actions" hidden>
+        <button id="pause-button">PAUSE</button>
+        <button id="undo-button">↶ UNDO</button>
+        <button id="end-button" class="quiet-danger">END GAME</button>
+      </div>
+    </section>
+    <section id="empty-table" class="empty-table">
+      <h2>Open your table.</h2>
+      <button id="create-table" class="positive">CREATE GAME</button>
+    </section>
+    <div class="host-primary">
+      <section id="game-metrics" class="game-metrics" hidden>
+        <div class="pot-metric"><span class="eyebrow">TOTAL POT</span><strong id="total-pot">0</strong><span>CHIPS IN PLAY</span></div>
+        <div class="round-metrics">
+          <div><span class="eyebrow">ROUND</span><strong id="round-name">PRE-FLOP</strong></div>
+          <div><span class="eyebrow">CURRENT BET</span><strong id="current-bet">10</strong></div>
+          <div class="hand-metric"><span class="eyebrow">HAND</span><strong id="hand-number">01</strong></div>
+        </div>
+      </section>
+      <section id="hand-flow" class="hand-flow" hidden>
+        <div class="flow-state"><span id="flow-label" class="eyebrow">NEXT UP</span><h2 id="flow-title"></h2><p id="flow-description"></p></div>
+        <div id="flow-actions" class="flow-actions"></div>
+      </section>
+      <section id="players-panel" class="host-panel players-panel" hidden>
+        <div class="section-heading"><h2>Seats <span id="player-count" class="count-badge">0 / 10</span></h2><span class="section-index">CLOCKWISE ↻</span></div>
+        <div class="player-table-wrap">
+          <table class="player-table">
+            <thead><tr><th>SEAT / PLAYER</th><th>STACK</th><th>BET</th><th>COMMITTED</th><th>STATUS</th><th><span class="sr-only">Manage</span></th></tr></thead>
+            <tbody id="players-list"></tbody>
+          </table>
+        </div>
+        <div id="empty-seats" class="empty-seats"><p>Open JOIN QR to invite players. Two players are needed to start.</p></div>
+        <div id="seating-note" class="panel-note">Arrange seats clockwise with the arrows. Select D to choose the first dealer.</div>
+      </section>
+      <section id="showdown-panel" class="host-panel showdown-panel" hidden>
+        <div class="section-heading"><h2>Select winners</h2><span class="section-index">SHOWDOWN</span></div>
+        <p class="panel-description">Deal any remaining community cards, then select the winner(s) from the physical hands.</p>
+        <form id="showdown-form"><div id="pot-winners"></div><button class="positive" id="preview-payout" type="submit">PREVIEW PAYOUTS</button></form>
+      </section>
+      <section id="activity-panel" class="host-panel activity-panel" hidden>
+        <div class="section-heading"><h2>History</h2><span class="section-index">RECENT ACTIONS</span></div>
+        <ol id="history-list" class="history-list"></ol>
+      </section>
+    </div>
+  </main>
+  <dialog id="join-sidebar" class="side-panel" aria-labelledby="join-panel-title">
+    <div class="side-panel-header"><h2 id="join-panel-title">Join the table</h2><button class="icon-button" data-close-panel="join-sidebar" aria-label="Close joining sidebar">×</button></div>
+    <section class="join-panel">
+      <p>Connect to the same Wi-Fi and scan to join.</p>
+      <div class="qr-frame"><img id="joining-qr" src="/api/qr.svg" alt="Scan this QR code to join the table" width="260" height="260"></div>
+      <div class="join-address"><a id="player-url" href="/" target="_blank" rel="noopener"></a><button id="copy-url" aria-label="Copy player joining URL">COPY</button></div>
+    </section>
+  </dialog>
+  <dialog id="settings-sidebar" class="side-panel" aria-labelledby="settings-panel-title">
+    <div class="side-panel-header"><h2 id="settings-panel-title">Table settings</h2><button class="icon-button" data-close-panel="settings-sidebar" aria-label="Close settings sidebar">×</button></div>
+    <section id="setup-panel" class="setup-panel">
+      <div class="blind-settings-summary"><p id="blind-current"></p><p id="blind-scheduled" hidden></p></div>
+      <form id="setup-form">
+        <div class="settings-grid">
+          <label>SMALL BLIND<input id="small-blind" type="number" inputmode="numeric" min="1" max="9999999999" value="5" required></label>
+          <label>BIG BLIND<input id="big-blind" type="number" inputmode="numeric" min="1" max="9999999999" value="10" required></label>
+        </div>
+        <p id="blind-effective" class="settings-hint"></p>
+        <div id="buyin-settings">
+          <label for="default-stack">STARTING STACK</label><input id="default-stack" type="number" inputmode="numeric" min="1" max="9999999999" value="1000" required>
+          <div class="settings-toggles">
+            <label><input id="individual-stacks" type="checkbox" checked> Individual starting stacks</label>
+            <label><input id="allow-rebuys" type="checkbox" checked> Allow rebuys</label>
+          </div>
+        </div>
+        <button id="save-settings" class="positive full-width" type="submit">CREATE GAME</button>
+        <p id="settings-error" class="form-message" role="alert" hidden></p>
+      </form>
+    </section>
+  </dialog>
+  <dialog id="host-confirm" class="host-dialog"><h2 id="host-confirm-title"></h2><p id="host-confirm-text"></p><div class="dialog-actions"><button id="host-confirm-cancel">CANCEL</button><button id="host-confirm-yes" class="positive">CONFIRM</button></div></dialog>
+  <dialog id="manage-dialog" class="host-dialog"><div class="dialog-heading"><h2 id="manage-title"></h2><button id="manage-close" class="icon-button" aria-label="Close player management">×</button></div><p id="manage-info"></p><div id="manage-between"><label for="manage-amount">CHIP AMOUNT</label><input id="manage-amount" type="number" min="0" max="9999999999" step="1" inputmode="numeric"><div class="manage-buttons"><button id="correct-stack">SET STACK</button><button id="rebuy-player">ADD REBUY</button><button id="sit-out-player">SIT OUT</button><button id="remove-player" class="quiet-danger">REMOVE PLAYER</button></div></div><button id="recover-player" class="full-width">ISSUE RECOVERY LINK</button><p id="manage-error" class="form-message" role="alert"></p><div id="recovery-result" hidden><label for="recovery-url">ONE-TIME LINK · EXPIRES IN 10 MINUTES</label><input id="recovery-url" readonly><button id="copy-recovery">COPY RECOVERY LINK</button><p>Give this privately to the seated player. Opening it replaces their previous browser session.</p></div></dialog>
+  <dialog id="payout-dialog" class="host-dialog"><h2>Payout preview</h2><p>Odd chips go clockwise, starting left of the dealer.</p><div id="payout-preview"></div><div class="dialog-actions"><button id="payout-cancel">BACK</button><button id="payout-confirm" class="positive">CONFIRM PAYOUTS</button></div></dialog>
+</body>
+</html>
