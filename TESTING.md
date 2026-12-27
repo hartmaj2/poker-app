@@ -2,7 +2,19 @@
 
 Tested on Apple Silicon macOS with Python 3.13.16, Playwright 1.66.1, Chromium and WebKit.
 
-## Final result
+## Hand rankings update — 2026-12-27
+
+The targeted responsive browser suite passed: **12 passed, 223 deselected, 1 warning in 33.15s**.
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/private/tmp/poker-playwright .venv/bin/python -m pytest -m browser -k responsive_scoreboard_and_overlay -q
+```
+
+Additional one-off Playwright checks in Chromium and WebKit verified the ten names in order, all six existing viewports without scrolling, closing with ×/Escape/outside click, focus returning to the trophy, offline access and an unchanged game revision. Wake-lock requests and foreground reacquisition were checked with browser stubs, along with zero vibration calls despite a previously enabled preference. Small portrait and landscape screenshots were visually inspected. These checks used disposable databases.
+
+Ruff lint and formatting checks passed. The full suite was not rerun for this UI change; its previous result follows.
+
+## Previous full-suite result
 
 ```text
 235 passed, 1 warning in 130.39s
@@ -51,7 +63,7 @@ Browser binaries in this development session use temporary storage. For setup on
 ## Unverified behavior and boundaries
 
 - No physical iPhone or Android device was used. Viewport emulation and desktop WebKit do not establish physical-device compatibility.
-- Phone-camera QR scanning, actual multi-device Wi-Fi connectivity, macOS firewall configuration, router client isolation, mobile vibration and persistent screen wake lock were not verified on physical hardware.
+- Phone-camera QR scanning, actual multi-device Wi-Fi connectivity, macOS firewall configuration, router client isolation and persistent screen wake lock were not verified on physical hardware.
 - LAN HTTP generally cannot use the mobile Screen Wake Lock API. Manual screen-timeout settings are documented.
 - The laptop must stay running, awake and connected as the server. Routine gameplay can use phones; setup, corrections, rebuys, blind changes and restart recovery remain host operations.
 - Physical cards and winners are evaluated manually. Software undo cannot reverse exposed cards; the table must resolve physical dealing mistakes.

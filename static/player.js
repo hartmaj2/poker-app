@@ -1,10 +1,11 @@
 import {$, $$, api, Connection, escapeHTML as esc, number as n} from './common.js';
 
-let state, data, busy = false, wager = '', wagerRevision, wakeLock, previousTurn = false;
-let vibration = localStorage.getItem('table-vibration') === 'true';
+let state, data, busy = false, wager = '', wagerRevision, wakeLock;
+let replaceWagerOnDigit = false;
 let startingStackEdited = false;
 let dealerKey, dealerPreview, dealerWinners, dealerReadyAt = 0;
 const dealerDialog = $('#dealer-dialog');
+const rankingsDialog = $('#rankings-dialog');
 const joinScreen = $('#join-screen'), scoreboard = $('#scoreboard'), wagerDialog = $('#wager-dialog');
 const connection = new Connection({onState: render, onConnection: connected => {
   $('#connection-warning').hidden = connected;
@@ -19,7 +20,7 @@ function render(next) {
   joinScreen.hidden = !!state;
   scoreboard.hidden = !state;
   if (!state) {
-    previousTurn = false;
+    if (rankingsDialog.open) rankingsDialog.close();
     if (wagerDialog.open) wagerDialog.close();
     renderDealer();
     const ready = next.created && !next.ended && !next.recovery_required;
@@ -52,8 +53,6 @@ function render(next) {
   renderDealer();
   updateButtons();
   fitNumbers();
-  if (turn && !previousTurn && vibration && navigator.vibrate) navigator.vibrate(120);
-  previousTurn = turn;
   if (wagerDialog.open && (wagerRevision !== next.revision || !turn)) wagerDialog.close();
 }
 
@@ -113,6 +112,7 @@ $('#player-actions').addEventListener('click', async event => {
   if (['bet', 'raise'].includes(action)) {
     wagerRevision = data.revision;
     wager = String(state.actions.minimum);
+    replaceWagerOnDigit = true;
     $('#wager-title').textContent = action === 'raise' ? 'RAISE TO' : 'BET TOTAL';
     updateWager();
     wagerDialog.showModal();
@@ -149,11 +149,15 @@ $('#keypad').addEventListener('click', event => {
   if (key === undefined) return;
   if (key === 'clear') wager = '';
   else if (key === 'back') wager = wager.slice(0, -1);
-  else if (wager.length < String(state.actions.maximum).length) wager = (wager === '0' ? '' : wager) + key;
+  else {
+    if (replaceWagerOnDigit) wager = '';
+    if (wager.length < String(state.actions.maximum).length) wager = (wager === '0' ? '' : wager) + key;
+  }
+  replaceWagerOnDigit = false;
   updateWager();
 });
-$('#wager-min').onclick = () => { wager = String(state.actions.minimum); updateWager(); };
-$('#wager-max').onclick = () => { wager = String(state.actions.maximum); updateWager(); };
+$('#wager-min').onclick = () => { wager = String(state.actions.minimum); replaceWagerOnDigit = true; updateWager(); };
+$('#wager-max').onclick = () => { wager = String(state.actions.maximum); replaceWagerOnDigit = true; updateWager(); };
 $('#wager-confirm').onclick = async () => {
   const amount = Number(wager), revision = wagerRevision, action = state.actions.wager;
   if ($('#wager-confirm').disabled) return;
@@ -165,26 +169,23 @@ $('#wager-confirm').onclick = async () => {
 
 async function requestWakeLock() {
   if (wakeLock && !wakeLock.released) return;
-  if (!('wakeLock' in navigator) || !window.isSecureContext) {
-    $('#wake-message').textContent = 'Automatic screen wake lock is unavailable on this connection. Use your phone’s display settings.';
-    return;
-  }
+  if (!('wakeLock' in navigator) || !window.isSecureContext) return;
   try {
     wakeLock = await navigator.wakeLock.request('screen');
-    $('#wake-message').textContent = 'Screen wake lock is active while this page is visible.';
-    wakeLock.addEventListener('release', () => $('#wake-message').textContent = 'Screen wake lock was released. Tap below to try again.');
   } catch {
-    $('#wake-message').textContent = 'Your browser could not keep the screen awake. Use your phone’s display settings.';
+    // Browser and power-saving restrictions can prevent a wake lock.
   }
 }
-$('#screen-settings').onclick = () => { requestWakeLock(); $('#settings-dialog').showModal(); };
-$('#settings-close').onclick = () => $('#settings-dialog').close();
-$('#wake-retry').onclick = requestWakeLock;
-$('#vibration-toggle').checked = vibration;
-$('#vibration-toggle').onchange = event => {
-  vibration = event.target.checked;
-  localStorage.setItem('table-vibration', String(vibration));
-};
+$('#hand-rankings').onclick = () => rankingsDialog.showModal();
+$('#rankings-close').onclick = () => rankingsDialog.close();
+rankingsDialog.addEventListener('close', () => {
+  if (!scoreboard.hidden) $('#hand-rankings').focus({preventScroll: true});
+});
+rankingsDialog.addEventListener('click', event => {
+  if (event.target !== rankingsDialog) return;
+  const rect = rankingsDialog.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) rankingsDialog.close();
+});
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state) requestWakeLock(); });
 
 async function initialize() {

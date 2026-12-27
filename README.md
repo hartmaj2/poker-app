@@ -91,15 +91,17 @@ If the advertised address is incorrect, find the active Wi-Fi IPv4 address in **
 
 If the laptop page works but phones do not, check the address, firewall, shared network and client isolation in that order. If phones show **Reconnecting**, leave the page open, restore Wi-Fi, and the app synchronizes automatically. Refreshing preserves the seat. The server never uses forwarded IP headers to grant host access.
 
-## Keep phone screens on
+## Hand rankings and phone screens
 
-The app requests the **Screen Wake Lock API** where available and reacquires it after returning to the foreground. The sun button opens screen and optional turn-vibration settings. Unsupported browsers, power-saving modes and background tabs can prevent a wake lock.
+Tap the outline trophy in the phone header for a names-only hand rankings list, strongest first. Close it with ×, Escape or a tap outside the popup. Checking the reference does not change your bet or take an action.
+
+The app automatically requests the **Screen Wake Lock API** where available and reacquires it after returning to the foreground. Unsupported browsers, power-saving modes and background tabs can prevent a wake lock.
 
 Ordinary LAN `http://` URLs usually **are not secure contexts**, so mobile browsers generally do not permit automatic wake lock there. This is a browser restriction; the app handles it without blocking play.
 
 - **iPhone:** Settings → Display & Brightness → Auto-Lock → Never, where allowed. Low Power Mode or a managed device can restrict this setting.
 - **Android:** Settings → Display → Screen timeout (names vary). Choose the longest suitable duration and keep the page in the foreground.
-- Restore your usual lock settings afterward; plug in phones if needed. Vibration support also varies, particularly on iOS, and is off by default.
+- Restore your usual lock settings afterward; plug in phones if needed.
 
 ## Resume and recover
 
@@ -172,4 +174,4 @@ artifacts/              generated screenshots (ignored)
 - This is a trusted local table application. It uses local HTTP, without TLS, and must not be exposed on the public internet. People controlling the host computer can control the table. Host controls additionally require a local connection, a loopback Host header, the HttpOnly host cookie, and same-origin requests. No host secret appears in the joining URL or QR.
 - One active table, 2–10 seats, one server process. Nicknames are unique without regard to case. Buy-ins and manual chip adjustments accept positive integer amounts (zero is allowed for a corrected stack), with a generous per-entry limit of 9,999,999,999 chips. No fractional chips or monetary transactions.
 - Physical dealing, card evaluation and winner selection are always manual. Betting waits for dealer confirmation of the physical cards. Payout confirmation and starting a new hand are explicit dealer or host actions. There are no action timers, automatic folds, timed blind-level schedules, tournament rules engine, remote host access or game archive. The host can manually schedule new blind values for the next hand.
-- Automated browser tests emulate the specified viewports; they do not establish physical-device compatibility. Real phones, camera QR scanning, router/firewall configurations, wake-lock persistence and vibration need a check on your actual devices and network before a game.
+- Automated browser tests emulate the specified viewports; they do not establish physical-device compatibility. Real phones, camera QR scanning, router/firewall configurations and wake-lock persistence need a check on your actual devices and network before a game.

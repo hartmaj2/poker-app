@@ -23,7 +23,7 @@
     <p class="join-footer">ONE TABLE. ALL TOGETHER.</p>
   </main>
   <main id="scoreboard" class="scoreboard" hidden>
-    <header class="player-header"><div class="player-identity"><span id="player-name"></span><span id="badges" class="badges"></span></div><button id="screen-settings" class="screen-button" aria-label="Screen and vibration settings" title="Screen settings">☀</button></header>
+    <header class="player-header"><div class="player-identity"><span id="player-name"></span><span id="badges" class="badges"></span></div><button id="hand-rankings" class="rankings-button" aria-label="Hand rankings" aria-haspopup="dialog" aria-controls="rankings-dialog" title="Hand rankings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3Z"/><path d="M8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v5m-4 3h8m-6-3h4l2 3H8l2-3Z"/></svg></button></header>
     <div id="connection-warning" class="connection-warning" role="status" hidden>RECONNECTING · ACTIONS DISABLED</div>
     <div class="score-numbers">
       <section class="stack-number"><h2>STACK</h2><div id="stack-amount" class="stack-amount">0</div></section>
@@ -53,6 +53,20 @@
     </form>
   </dialog>
   <dialog id="confirm-dialog" class="confirm-dialog"><h2>Go all-in?</h2><p id="confirm-text"></p><div class="dialog-actions"><button id="confirm-cancel">CANCEL</button><button id="confirm-yes" class="positive">CONFIRM ALL-IN</button></div></dialog>
-  <dialog id="settings-dialog" class="confirm-dialog"><div class="dialog-heading"><h2>Keep your stack visible.</h2><button id="settings-close" class="icon-button" aria-label="Close settings">×</button></div><p id="wake-message"></p><p>On iPhone, set Settings → Display &amp; Brightness → Auto-Lock → Never. On Android, extend Screen timeout. Restore your usual setting after playing.</p><label class="toggle-label"><input id="vibration-toggle" type="checkbox"> Vibrate on my turn</label><button id="wake-retry" class="positive">KEEP SCREEN AWAKE</button></dialog>
+  <dialog id="rankings-dialog" class="rankings-dialog" aria-labelledby="rankings-title">
+    <div class="dialog-heading"><h2 id="rankings-title">Hand rankings</h2><button id="rankings-close" class="icon-button" aria-label="Close hand rankings">×</button></div>
+    <ol class="hand-rankings" role="list">
+      <li>Royal flush</li>
+      <li>Straight flush</li>
+      <li>Four of a kind</li>
+      <li>Full house</li>
+      <li>Flush</li>
+      <li>Straight</li>
+      <li>Three of a kind</li>
+      <li>Two pair</li>
+      <li>One pair</li>
+      <li>High card</li>
+    </ol>
+  </dialog>
 </body>
 </html>
