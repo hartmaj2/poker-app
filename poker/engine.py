@@ -794,6 +794,7 @@ class Engine:
             "hand_number": state.hand_number,
             "stack": player.stack,
             "bet": player.bet,
+            "contribution": player.contribution,
             "badges": badges,
             "status": status,
             "phase": state.phase.value,

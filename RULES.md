@@ -43,6 +43,8 @@ When at most one live player has chips remaining and all calls are resolved, the
 
 Each player has a remaining stack, street bet and total hand contribution. A street bet is a subset of the hand contribution; it is **never added to the total pot a second time**. The total pot is the sum of all hand contributions.
 
+Phones show large Stack and Bet values, with the whole-hand total in a small **Committed: x** line right-aligned above the divider separating the values and controls. The current-street Bet stays blue. Missing or invalid displayed amounts default to zero. Committed persists across streets and after folding, subject to uncalled returns, and clears when the hand is settled or cancelled. The host seat table shows Stack and Committed, with plain black text for Committed; the table's overall current bet remains a separate metric.
+
 Contributions are layered at their distinct amounts. At each level, every player reaching that level contributes the difference from the previous level. Folded chips remain in those layers, but folded players are excluded from eligibility. Adjacent layers with identical eligibility are merged. A unique top layer is an uncalled return, not a pot to be won.
 
 Examples:

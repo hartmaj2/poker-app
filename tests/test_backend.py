@@ -427,6 +427,7 @@ def test_closing_action_broadcasts_the_next_street_atomically(backend):
             state = receive_state(socket, minimum_revision=revision)
             assert state["player"]["phase"] == "flop"
             assert state["player"]["bet"] == 0
+            assert state["player"]["contribution"] == 10
             assert state["player"]["stack"] == 990
         assert get_state(backend)["state"]["total_pot"] == 20
         assert command(backend, "advance").status_code == 422

@@ -8,6 +8,8 @@
   --muted:#858b83;
   --green:#afe1ac;
   --amber:#eab96d;
+  --committed:var(--amber);
+  --bet:#91c8ed;
   --red:#e78c86;
   --line:#30352f;
   --radius:7px
@@ -197,6 +199,7 @@ dialog::backdrop {
   overscroll-behavior:none
 }
 .scoreboard {
+  --bet-size:clamp(45px,min(20vw,14dvh),150px);
   height:100svh;
   height:100dvh;
   width:100%;
@@ -270,7 +273,8 @@ dialog::backdrop {
   padding:12px 0
 }
 .score-numbers section {
-  min-width:0
+  min-width:0;
+  flex-shrink:0
 }
 .score-numbers h2 {
   font-size:11px;
@@ -278,6 +282,9 @@ dialog::backdrop {
   color:#818a7e;
   font-weight:600;
   margin-bottom:8px
+}
+.bet-number h2 {
+  color:var(--bet)
 }
 .stack-amount {
   font-size:clamp(50px,min(22vw,16dvh),170px);
@@ -289,26 +296,53 @@ dialog::backdrop {
   padding-right:.055em
 }
 .bet-amount {
-  font-size:clamp(45px,min(20vw,14dvh),150px);
+  font-size:var(--bet-size);
   font-weight:560;
   letter-spacing:-.055em;
   line-height:1.04;
-  color:var(--amber);
   white-space:nowrap;
   width:100%;
   padding-right:.05em
 }
+.bet-amount {
+  color:var(--bet)
+}
+.committed-summary {
+  margin-left:auto;
+  flex-shrink:0;
+  max-width:100%;
+  font-size:14px;
+  font-weight:400;
+  line-height:1.4;
+  text-align:right;
+  white-space:nowrap;
+  color:var(--muted)
+}
+.committed-summary span {
+  font-weight:550;
+  color:var(--committed)
+}
 .player-footer {
   width:100%;
-  flex-shrink:0
+  flex-shrink:0;
+  padding-top:12px;
+  border-top:1px solid var(--line)
+}
+.action-summary {
+  display:flex;
+  flex-shrink:0;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 12px;
+  padding:0 0 10px
 }
 .player-status {
   font-size:12px;
   letter-spacing:.16em;
   color:var(--muted);
   font-weight:650;
-  text-align:center;
-  padding:14px 0 18px
+  text-align:left
 }
 .player-status.turn-status {
   color:var(--green)
@@ -335,17 +369,28 @@ dialog::backdrop {
   letter-spacing:.06em
 }
 .player-actions .fold {
+  grid-column:1;
+  grid-row:1;
   color:var(--red);
   border-color:#593a36;
   background:#241918
 }
 .player-actions .raise {
-  border-color:#53654b;
-  color:var(--green)
+  grid-column:1;
+  grid-row:2;
+  border-color:#3b5f77;
+  background:#141f26;
+  color:var(--bet)
 }
 .player-actions .all-in {
-  color:#a8afa1;
-  border-color:#343b31
+  grid-column:2;
+  grid-row:2;
+  color:var(--red);
+  border-color:#593a36
+}
+.player-actions .positive {
+  grid-column:2;
+  grid-row:1
 }
 .player-error {
   margin:8px 0 0;
@@ -363,8 +408,8 @@ dialog::backdrop {
   text-align:center;
   margin-top:8px
 }
-.scoreboard.is-folded .score-numbers {
-  opacity:.42
+.scoreboard.is-folded .stack-number {
+  opacity:.6
 }
 .scoreboard.is-folded .player-status {
   color:var(--red)
@@ -520,9 +565,6 @@ dialog::backdrop {
     min-height:46px;
     padding:10px 6px
   }
-  .player-status {
-    padding:10px 0 13px
-  }
   .wager-dialog {
     padding:10px 16px
   }
@@ -554,12 +596,13 @@ dialog::backdrop {
 }
 @media(orientation:landscape) and (max-height:600px) {
   .scoreboard {
+    --bet-size:min(15vw,20dvh);
     padding:8px max(22px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left))
   }
   .score-numbers {
     flex-direction:row;
     align-items:center;
-    gap:30px;
+    gap:20px;
     padding:5px 0
   }
   .score-numbers section {
@@ -567,23 +610,16 @@ dialog::backdrop {
     width:0
   }
   .stack-amount {
-    font-size:min(15vw,29dvh)
-  }
-  .bet-amount {
-    font-size:min(15vw,29dvh)
+    font-size:var(--bet-size)
   }
   .score-numbers h2 {
     font-size:10px;
     margin-bottom:5px
   }
-  .player-actions {
-    grid-template-columns:repeat(4,1fr)
-  }
   .player-actions button {
     min-height:45px
   }
   .player-status {
-    padding:6px 0 10px;
     font-size:10px
   }
   .connection-warning {
@@ -1111,11 +1147,8 @@ dialog::backdrop {
 .table-stack {
   font-weight:650
 }
-.table-bet {
-  color:#a57b35
-}
 .table-contribution {
-  color:#929b89
+  color:#000
 }
 .status-pill {
   font-size:7px;
@@ -1869,14 +1902,10 @@ dialog::backdrop {
   font-weight:600;
   letter-spacing:-.04em;
 }
-.player-table .table-bet {
-  font-size:30px;
-  font-weight:500;
-  letter-spacing:-.04em;
-}
 .player-table .table-contribution {
-  font-size:20px;
-  letter-spacing:-.02em;
+  font-size:30px;
+  font-weight:600;
+  letter-spacing:-.04em;
 }
 .host-body .player-table .position-badge {
   min-width:28px;

@@ -14,6 +14,10 @@ const connection = new Connection({onState: render, onConnection: connected => {
 $('#connection-warning').hidden = false;
 $('#starting-stack').addEventListener('input', () => { startingStackEdited = true; });
 
+function scoreAmount(value) {
+  return n(Number.isSafeInteger(value) && value >= 0 ? value : 0);
+}
+
 function render(next) {
   data = next;
   state = next.player;
@@ -33,8 +37,9 @@ function render(next) {
   }
   $('#player-name').textContent = state.name;
   $('#badges').innerHTML = state.badges.map(b => `<span class="position-badge">${esc(b)}</span>`).join('');
-  $('#stack-amount').textContent = n(state.stack);
-  $('#bet-amount').textContent = n(state.bet);
+  $('#stack-amount').textContent = scoreAmount(state.stack);
+  $('#bet-amount').textContent = scoreAmount(state.bet);
+  $('#committed-amount').textContent = scoreAmount(state.contribution);
   const turn = !!Object.keys(state.actions).length;
   scoreboard.classList.toggle('is-turn', turn);
   scoreboard.classList.toggle('is-folded', state.folded && state.phase !== 'complete');
@@ -61,8 +66,9 @@ function fitNumbers() {
     const el = $(selector);
     el.style.fontSize = '';
     let size = parseFloat(getComputedStyle(el).fontSize);
-    while (el.scrollWidth > el.clientWidth && size > 22) {
-      size -= 2;
+    const minimum = 22;
+    while (el.scrollWidth > el.clientWidth && size > minimum) {
+      size = Math.max(minimum, size - 1);
       el.style.fontSize = `${size}px`;
     }
   }

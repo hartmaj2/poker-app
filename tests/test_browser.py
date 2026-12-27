@@ -7,6 +7,7 @@ Screenshots are written to artifacts/ (never committed).
 import socket
 import threading
 import time
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -149,8 +150,15 @@ def assert_fits(page):
         width: innerWidth,height:innerHeight,
         scrollWidth: document.documentElement.scrollWidth,
         scrollHeight:document.documentElement.scrollHeight,
+        footerTop:document.querySelector('.player-footer').getBoundingClientRect().top,
+        statusBottom:document.querySelector('#player-status').getBoundingClientRect().bottom,
+        summary:{width:document.querySelector('#committed-summary').clientWidth,
+            scroll:document.querySelector('#committed-summary').scrollWidth,
+            size:parseFloat(getComputedStyle(document.querySelector('#committed-summary')).fontSize),
+            rect:document.querySelector('#committed-summary').getBoundingClientRect().toJSON()},
         numbers:[...document.querySelectorAll('.stack-amount,.bet-amount')].map(e=>({
-            width:e.clientWidth,scroll:e.scrollWidth,size:parseFloat(getComputedStyle(e).fontSize)
+            id:e.id,width:e.clientWidth,scroll:e.scrollWidth,size:parseFloat(getComputedStyle(e).fontSize),
+            rect:e.getBoundingClientRect().toJSON()
         })),
         buttons:[...document.querySelectorAll('#player-actions button')].map(e=>({
             rect:e.getBoundingClientRect().toJSON(),disabled:e.disabled
@@ -161,6 +169,23 @@ def assert_fits(page):
     for number in dimensions["numbers"]:
         assert number["scroll"] <= number["width"] + 1, dimensions
         assert number["size"] >= 32, dimensions
+        assert number["rect"]["y"] >= 0, dimensions
+        assert number["rect"]["bottom"] <= dimensions["height"], dimensions
+        assert number["rect"]["bottom"] <= dimensions["footerTop"], dimensions
+    summary = dimensions["summary"]
+    assert summary["scroll"] <= summary["width"] + 1, dimensions
+    assert summary["rect"]["bottom"] <= dimensions["height"], dimensions
+    assert dimensions["width"] - 50 <= summary["rect"]["right"] <= dimensions["width"], dimensions
+    assert summary["size"] == 14, dimensions
+    assert summary["rect"]["bottom"] + 8 <= dimensions["footerTop"], dimensions
+    assert dimensions["statusBottom"] + 8 <= dimensions["footerTop"], dimensions
+    assert all(
+        number["rect"]["bottom"] <= summary["rect"]["y"] for number in dimensions["numbers"]
+    ), dimensions
+    if dimensions["buttons"]:
+        assert summary["rect"]["bottom"] + 6 <= min(
+            button["rect"]["y"] for button in dimensions["buttons"]
+        ), dimensions
     for button in dimensions["buttons"]:
         assert button["rect"]["height"] >= 44
         assert button["rect"]["bottom"] <= dimensions["height"]
@@ -174,10 +199,27 @@ def test_responsive_scoreboard_and_overlay(table, viewport):
     players.create()
     size = {"width": viewport[0], "height": viewport[1]}
     alice = players.join("Alexandra", 9_999_999_999, size)
-    bob = players.join("Morgan", 1000, size)
+    bob = players.join("Morgan", 9_999_999_999, size)
+    expect(alice.locator("#committed-amount")).to_have_text("0")
     players.screenshot(alice, f"{browser_name}-{viewport[0]}x{viewport[1]}-waiting.png")
     players.start()
     expect(alice.locator("#stack-amount")).to_have_text("9,999,999,994")
+    expect(alice.locator("#committed-amount")).to_have_text("5")
+    expect(alice.locator(".score-numbers > section")).to_have_count(2)
+    expect(alice.locator(".bet-number h2")).to_have_text("BET")
+    expect(alice.locator("#bet-amount")).to_have_text("5")
+    expect(alice.locator("#committed-summary")).to_have_text("Committed: 5")
+    expect(bob.locator("#committed-amount")).to_have_text("10")
+    expect(alice.locator("#player-actions button")).to_have_text(
+        ["FOLD", "CALL 5", "RAISE", "ALL-IN"]
+    )
+    fold, call, raise_button, all_in = [
+        alice.locator(f'#player-actions [data-action="{action}"]').bounding_box()
+        for action in ["fold", "call", "raise", "all_in"]
+    ]
+    assert fold["x"] < call["x"] and raise_button["x"] < all_in["x"]
+    assert abs(fold["y"] - call["y"]) < 1 and abs(raise_button["y"] - all_in["y"]) < 1
+    assert fold["y"] < raise_button["y"]
     expect(bob.locator("#player-actions button")).to_have_count(0)
     assert_fits(alice)
     assert_fits(bob)
@@ -198,9 +240,18 @@ def test_responsive_scoreboard_and_overlay(table, viewport):
     players.screenshot(alice, f"{browser_name}-{viewport[0]}x{viewport[1]}-overlay.png")
     alice.locator("#wager-confirm").click()
     expect(alice.locator("#bet-amount")).to_have_text("30")
+    expect(alice.locator("#committed-amount")).to_have_text("30")
     expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
     expect(bob.get_by_role("button", name="CALL 20", exact=True)).to_be_visible()
     assert_fits(alice)
+    bob.get_by_role("button", name="ALL-IN", exact=True).click()
+    bob.locator("#confirm-yes").click()
+    expect(bob.locator("#committed-amount")).to_have_text("9,999,999,999")
+    expect(bob.locator("#bet-amount")).to_have_text("9,999,999,999")
+    expect(bob.locator("#committed-summary")).to_have_text("Committed: 9,999,999,999")
+    assert_fits(bob)
+    assert_fits(alice)
+    players.screenshot(bob, f"{browser_name}-{viewport[0]}x{viewport[1]}-committed.png")
 
 
 def test_complete_hand_join_to_split_payout(table):
@@ -222,15 +273,27 @@ def test_complete_hand_join_to_split_payout(table):
         players.confirm_deal()
         expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
         expect(bob.locator("#bet-amount")).to_have_text("0")
-        bob.get_by_role("button", name="CHECK", exact=True).click()
-        expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
-        alice.get_by_role("button", name="CHECK", exact=True).click()
+        expect(bob.locator("#committed-amount")).to_have_text("10" if phase == "FLOP" else "30")
+        if phase == "FLOP":
+            bob.get_by_role("button", name="BET", exact=True).click()
+            bob.locator('#keypad [data-key="2"]').click()
+            bob.locator('#keypad [data-key="0"]').click()
+            bob.locator("#wager-confirm").click()
+            expect(bob.locator("#bet-amount")).to_have_text("20")
+            expect(bob.locator("#committed-amount")).to_have_text("30")
+            expect(bob.locator("#committed-summary")).to_have_text("Committed: 30")
+            expect(players.host.locator(".committed-value")).to_have_text(["10", "30"])
+            alice.get_by_role("button", name="CALL 20", exact=True).click()
+        else:
+            bob.get_by_role("button", name="CHECK", exact=True).click()
+            expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
+            alice.get_by_role("button", name="CHECK", exact=True).click()
     expect(alice.locator("#dealer-title")).to_have_text("Who won?")
     alice.locator("#dealer-content input").nth(0).check()
     alice.locator("#dealer-content input").nth(1).check()
     alice.locator("#dealer-confirm").click()
     expect(alice.locator("#dealer-title")).to_have_text("Confirm payouts")
-    expect(alice.locator("#dealer-content")).to_contain_text("+10")
+    expect(alice.locator("#dealer-content")).to_contain_text("+30")
     alice.locator("#dealer-back").click()
     expect(alice.locator("#dealer-content input:checked")).to_have_count(2)
     alice.locator("#dealer-confirm").click()
@@ -241,6 +304,9 @@ def test_complete_hand_join_to_split_payout(table):
     expect(players.host.locator("#round-name")).to_have_text("HAND COMPLETE")
     expect(alice.locator("#stack-amount")).to_have_text("1,000")
     expect(bob.locator("#stack-amount")).to_have_text("1,000")
+    expect(alice.locator("#committed-amount")).to_have_text("0")
+    expect(bob.locator("#committed-amount")).to_have_text("0")
+    expect(players.host.locator(".committed-value")).to_have_text(["0", "0"])
     expect(alice.locator("#player-status")).to_have_text("HAND COMPLETE")
     assert sum(p["stack"] for p in players.state()["state"]["players"]) == 2000
     expect(bob.locator("#dealer-title")).to_have_text("Ready to deal?")
@@ -248,6 +314,36 @@ def test_complete_hand_join_to_split_payout(table):
     players.confirm_deal()
     expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
     expect(bob.locator("#badges")).to_have_text("DSB")
+
+
+def test_missing_or_invalid_score_amounts_display_zero(table):
+    _, players = table
+    players.create()
+    alice = players.join("Alice")
+    original = alice.request.get(players.url + "/api/state").json()
+    payload = deepcopy(original)
+    # Keep HTTP state deterministic while simulating older/incomplete server responses.
+    alice.add_init_script("window.WebSocket = class { close() {} };")
+    alice.route("**/api/state", lambda route: route.fulfill(json=payload))
+    for value in ["missing", None, "NaN", "50", -1, 1.5, False, {}, 0, 50]:
+        payload = deepcopy(original)
+        payload["player"]["bet"] = 20
+        if value == "missing":
+            payload["player"].pop("contribution", None)
+        else:
+            payload["player"]["contribution"] = value
+        alice.reload()
+        expected = 50 if type(value) is int and value == 50 else 0
+        expect(alice.locator("#bet-amount")).to_have_text("20")
+        expect(alice.locator("#committed-summary")).to_have_text(f"Committed: {expected}")
+        expect(alice.locator("#scoreboard")).not_to_contain_text("NaN")
+    payload["player"].pop("stack")
+    payload["player"]["bet"] = None
+    alice.reload()
+    expect(alice.locator("#stack-amount")).to_have_text("0")
+    expect(alice.locator("#bet-amount")).to_have_text("0")
+    expect(alice.locator("#committed-summary")).to_have_text("Committed: 50")
+    assert players.state()["revision"] == original["revision"]
 
 
 def test_three_player_all_ins_side_pots_and_confirmation(table):
@@ -315,9 +411,11 @@ def test_host_controls_undo_management_and_folded_state(table):
     alice.locator("#wager-min").click()
     alice.locator("#wager-confirm").click()
     expect(alice.locator("#bet-amount")).to_have_text("20")
+    expect(alice.locator("#committed-amount")).to_have_text("20")
     players.host.locator("#undo-button").click()
     players.host.locator("#host-confirm-yes").click()
     expect(alice.locator("#bet-amount")).to_have_text("0")
+    expect(alice.locator("#committed-amount")).to_have_text("0")
     expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
     alice.get_by_role("button", name="FOLD", exact=True).click()
     expect(alice.locator("#player-status")).to_have_text("FOLDED")
@@ -414,9 +512,24 @@ def test_minimal_host_has_full_width_seats_and_collapsible_panels(table):
     sizes = players.host.evaluate("""() => ({
         name:parseFloat(getComputedStyle(document.querySelector('.seat-person strong')).fontSize),
         stack:parseFloat(getComputedStyle(document.querySelector('.table-stack')).fontSize),
-        bet:parseFloat(getComputedStyle(document.querySelector('.table-bet')).fontSize)
+        committed:parseFloat(getComputedStyle(document.querySelector('.table-contribution')).fontSize)
     })""")
-    assert sizes["name"] >= 24 and sizes["stack"] >= 30 and sizes["bet"] >= 28
+    assert sizes["name"] >= 24 and sizes["stack"] >= 30 and sizes["committed"] >= 28
+    expect(players.host.locator(".table-bet")).to_have_count(0)
+    expect(players.host.locator(".player-table thead th")).to_have_text(
+        ["SEAT / PLAYER", "STACK", "COMMITTED", "STATUS", "Manage"]
+    )
+    committed_color = (
+        players.pages[0].locator("#committed-amount").evaluate("el => getComputedStyle(el).color")
+    )
+    assert (
+        players.host.locator(".committed-value").first.evaluate("el => getComputedStyle(el).color")
+        == "rgb(0, 0, 0)"
+    )
+    assert (
+        players.pages[0].locator("#bet-amount").evaluate("el => getComputedStyle(el).color")
+        != committed_color
+    )
     last_seat = players.host.locator("#players-list tr").last.bounding_box()
     assert last_seat["y"] + last_seat["height"] <= 900
     players.screenshot(players.host, f"{browser_name}-host-six-seats.png")

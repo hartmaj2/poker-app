@@ -1,6 +1,6 @@
 # TABLE
 
-**Physical cards. Digital chips.** A complete local betting application for an in-person No-Limit Texas Hold’em game. One laptop hosts the table; each player’s phone becomes a minimalist stack-and-bet scoreboard. Cards, dealing and hand evaluation stay at the physical table.
+**Physical cards. Digital chips.** A complete local betting application for an in-person No-Limit Texas Hold’em game. One laptop hosts the table; each player’s phone shows their stack, street bet and total committed chips. Cards, dealing and hand evaluation stay at the physical table.
 
 The app supports 2–10 seats, configurable blinds and buy-ins, dealer-guided physical dealing and phone-led hand flow, full and short all-ins, reopening, side pots, split payouts, undo, rebuys, session recovery and restart recovery. The host screen prioritizes the total pot and large, full-width seats; joining and settings live in closed-by-default side panels. Everything runs locally. No accounts, CDNs, external APIs, virtual cards, real-money payments or internet connection are required during play.
 
@@ -61,17 +61,19 @@ Run **one server process / one worker per database**. Do not launch multiple ins
 
 Players arriving during a hand wait for the next hand. Rebuys, stack corrections, sitting out and removal are available between hands through the seat’s **···** button. Seating arrows are available between hands, and **Settings → Seating order** can schedule a new order during play. Changes affecting chips require confirmation and appear in the history. Host **Resolve turn** permits a confirmed check/call or fold on someone’s behalf; disconnected players are never automatically folded.
 
+Each phone shows two large values: **Stack** in white and **Bet** in light blue. A small **Committed: x** line sits right-aligned above the horizontal divider separating the values from the controls. It uses a muted label and a subtle amber amount at 14px. Missing or invalid scoreboard amounts display **0**. Committed includes all chips contributed during the hand, including the current street's bet; it remains visible across streets and after folding, and clears at settlement. The action grid keeps **Fold** at top left, **Check/Call** at top right, **Bet/Raise** at bottom left and **All-in** at bottom right, including in landscape. Unavailable actions leave the remaining buttons in their positions. Green identifies Check/Call; Bet/Raise uses blue, and Fold/All-in use red. All-in still requires confirmation.
+
 ## Dealer phone flow
 
 Routine hands can run entirely from phones after setup. The laptop must stay powered on, awake and connected because it still runs the server; its browser can be left alone. There is no timer and no automatic start between hands.
 
-Dealer instructions appear only when a physical action or decision is needed. Close a popup to see your stack, then reopen it with the visible **Dealer** button. Ordinary betting keeps the existing stack-and-bet display. Folding or going all-in does not remove the dealer’s responsibilities. At the end of a hand, the start prompt moves to the next dealer using the same rotation as actual blind posting, skipping sitting-out and busted seats. If fewer than two players have chips, arrange a rebuy or seating change on the laptop before another hand.
+Dealer instructions appear only when a physical action or decision is needed. Close a popup to see your scoreboard, then reopen it with the visible **Dealer** button. Folding or going all-in does not remove the dealer’s responsibilities. At the end of a hand, the start prompt moves to the next dealer using the same rotation as actual blind posting, skipping sitting-out and busted seats. If fewer than two players have chips, arrange a rebuy or seating change on the laptop before another hand.
 
 During showdown only, the dealer sees eligible players’ names and pot amounts to select winners and review awards; other phones retain their private scoreboard. The next dealer sees the preceding payout summary. Dealer sessions can only start a hand, confirm physical dealing, and settle pots, in addition to their own betting actions. They cannot change blinds, stacks, seating, pause, undo, or recover sessions. Host controls retain a **Cards dealt** fallback, winner selection and next-hand start if the dealer’s phone is unavailable. Use host Pause, Undo or session recovery for mistakes or connection trouble.
 
 ## Host screen, blinds and seating
 
-The main screen contains the existing total-pot/round/current-bet/hand display, the current actor, enlarged seats with readable names/stacks/bets, and recent history. There is no permanent sidebar, housekeeping copy, or separate pot-breakdown widget. Pot eligibility and individual pot amounts appear when needed for showdown winner selection and payout review.
+The main screen contains the total-pot/round/current-bet/hand display, the current actor, enlarged seats with readable names, stacks and committed totals, and recent history. Each seat has one **Committed** column for its whole-hand contribution, using plain black text. There is no separate per-seat Bet column. Pot eligibility and individual pot amounts appear when needed for showdown winner selection and payout review.
 
 Use **Join QR** to open the joining sidebar and **Settings** to edit blinds and seating. Both are closed by default, overlay the screen without shrinking the seats, and support ×, Escape and outside-click closing.
 
@@ -97,7 +99,7 @@ If the laptop page works but phones do not, check the address, firewall, shared 
 
 ## Hand rankings and phone screens
 
-Tap the outline trophy in the phone header for a names-only hand rankings list, strongest first. Close it with ×, Escape or a tap outside the popup. Checking the reference does not change your bet or take an action.
+Tap the two-card outline icon in the phone header for a names-only hand rankings list, strongest first. Close it with ×, Escape or a tap outside the popup. Checking the reference does not change your bet or take an action.
 
 The app automatically requests the **Screen Wake Lock API** where available and reacquires it after returning to the foreground. Unsupported browsers, power-saving modes and background tabs can prevent a wake lock.
 

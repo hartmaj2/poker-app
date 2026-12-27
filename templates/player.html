@@ -23,13 +23,14 @@
     <p class="join-footer">ONE TABLE. ALL TOGETHER.</p>
   </main>
   <main id="scoreboard" class="scoreboard" hidden>
-    <header class="player-header"><div class="player-identity"><span id="player-name"></span><span id="badges" class="badges"></span></div><button id="hand-rankings" class="rankings-button" aria-label="Hand rankings" aria-haspopup="dialog" aria-controls="rankings-dialog" title="Hand rankings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3Z"/><path d="M8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v5m-4 3h8m-6-3h4l2 3H8l2-3Z"/></svg></button></header>
+    <header class="player-header"><div class="player-identity"><span id="player-name"></span><span id="badges" class="badges"></span></div><button id="hand-rankings" class="rankings-button" aria-label="Hand rankings" aria-haspopup="dialog" aria-controls="rankings-dialog" title="Hand rankings"><svg width="30" height="30" viewBox="0 0 32 32" fill="var(--black)" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="21" rx="2" transform="rotate(-15 12 17.5)"/><g transform="rotate(15 20 14.5)"><rect x="12" y="4" width="16" height="21" rx="2"/><g fill="currentColor" stroke="none"><circle cx="20" cy="11.8" r="2.5"/><circle cx="17.6" cy="15" r="2.5"/><circle cx="22.4" cy="15" r="2.5"/><path d="M19.3 16h1.4c0 2.1.6 3.3 1.8 4h-5c1.2-.7 1.8-1.9 1.8-4Z"/></g></g></svg></button></header>
     <div id="connection-warning" class="connection-warning" role="status" hidden>RECONNECTING · ACTIONS DISABLED</div>
     <div class="score-numbers">
       <section class="stack-number"><h2>STACK</h2><div id="stack-amount" class="stack-amount">0</div></section>
       <section class="bet-number"><h2>BET</h2><div id="bet-amount" class="bet-amount">0</div></section>
     </div>
-    <footer class="player-footer"><div id="player-status" class="player-status" role="status"></div><div id="player-actions" class="player-actions"></div><button id="dealer-open" class="dealer-open positive" hidden>DEALER</button><p id="player-error" class="player-error" role="alert" hidden></p></footer>
+    <div class="action-summary"><div id="player-status" class="player-status" role="status"></div><p id="committed-summary" class="committed-summary">Committed: <span id="committed-amount">0</span></p></div>
+    <footer class="player-footer"><div id="player-actions" class="player-actions"></div><button id="dealer-open" class="dealer-open positive" hidden>DEALER</button><p id="player-error" class="player-error" role="alert" hidden></p></footer>
   </main>
   <dialog id="dealer-dialog" class="dealer-dialog" aria-labelledby="dealer-title">
     <div class="dialog-heading"><span class="eyebrow">YOU’RE THE DEALER</span><button id="dealer-close" class="icon-button" aria-label="Close dealer instructions">×</button></div>
