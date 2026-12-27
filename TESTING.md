@@ -17,17 +17,24 @@ Ruff lint and formatting checks passed. The full suite was not rerun for this UI
 ## Previous full-suite result
 
 ```text
-235 passed, 1 warning in 130.39s
+250 passed, 1 warning in 161.65s
 ```
 
 | Suite | Passing tests |
 | --- | ---: |
-| Standalone poker engine | 176 |
-| HTTP, WebSocket, authorization and persistence | 27 |
-| Chromium and WebKit browser integration | 32 |
-| **Total** | **235** |
+| Standalone poker engine | 188 |
+| HTTP, WebSocket, authorization and persistence | 28 |
+| Chromium and WebKit browser integration | 34 |
+| **Total** | **250** |
 
 The engine suite includes 80 reproducible seeds running five complete hands each: **400 randomized hands**, with chip accounting and engine invariants checked after every transition. Simulations now confirm physical dealing gates as part of the hand flow. Failures include the seed for reproduction.
+
+## Seating settings coverage
+
+- Settings supports editing and saving clockwise seating during play, showing current and scheduled orders separately. Saving the current order cancels a scheduled change; saving between hands applies immediately for the next hand.
+- Current-hand actors, street order and odd-chip payouts retain the original seating. The next dealer prompt, new hand's dealer and blinds use the scheduled order.
+- Engine and backend tests cover invalid and duplicate orders, host-only access, stale revisions, pause/dealing gates, undo, cancellation, mid-hand arrivals, removal, serialization and SQLite restart recovery.
+- Chromium and WebKit tests edit a draft while betting continues, save, refresh, cancel, reschedule, play through settlement and start the next hand from the new dealer's phone. The Settings screenshot was visually inspected.
 
 ## Dealer flow coverage
 
@@ -39,7 +46,7 @@ The engine suite includes 80 reproducible seeds running five complete hands each
 - Undo restores pending card instructions and the preceding betting state. Legacy saved manual-dealing pauses migrate into the new confirmation flow; older automatic-flow saves infer their already-exposed board.
 - Browser tests select tied winners, edit and review payouts, confirm side pots on an all-in dealer's phone, and start the next hand on the incoming dealer's phone. Host settlement remains covered as a fallback.
 
-The 32 browser tests use independent host/player contexts and real local Uvicorn servers. Scoreboards and numeric overlays cover **320×568, 375×667, 390×844, 430×932, 844×390 and 1440×900**. Additional dealer-popup checks cover small portrait and landscape screens, dismiss/reopen, refresh, offline confirmation blocking and reconnection. Tests verify page scrolling, number overflow, control bounds and JavaScript errors.
+The 34 browser tests use independent host/player contexts and real local Uvicorn servers. Scoreboards and numeric overlays cover **320×568, 375×667, 390×844, 430×932, 844×390 and 1440×900**. Additional dealer-popup checks cover small portrait and landscape screens, dismiss/reopen, refresh, offline confirmation blocking and reconnection. Tests verify page scrolling, number overflow, control bounds and JavaScript errors.
 
 Existing coverage includes betting rules, chip accounting, blind scheduling, per-pot eligibility, odd chips, out-of-turn actions, all-in confirmations, host management, pause, undo, recovery, collapsible host panels and session reset. Host tests verify full-width seats, enlarged names/stacks/bets, closed-by-default sidebars, sidebar closing controls, QR loading and six visible seats at 1440×900.
 

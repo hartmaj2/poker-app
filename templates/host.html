@@ -102,6 +102,16 @@
         <p id="settings-error" class="form-message" role="alert" hidden></p>
       </form>
     </section>
+    <section id="seating-settings" class="seating-settings" hidden aria-labelledby="seating-title">
+      <h3 id="seating-title">Seating order</h3>
+      <p id="seating-current" class="settings-hint"></p>
+      <p id="seating-scheduled" class="settings-hint" role="status" hidden></p>
+      <p id="seating-effective" class="settings-hint"></p>
+      <ol id="seating-list" class="seating-list" aria-label="Clockwise seating order"></ol>
+      <button id="reset-seating" type="button" class="full-width">USE CURRENT ORDER</button>
+      <button id="save-seating" type="button" class="positive full-width">SAVE SEATING</button>
+      <p id="seating-error" class="form-message" role="alert" hidden></p>
+    </section>
   </dialog>
   <dialog id="host-confirm" class="host-dialog"><h2 id="host-confirm-title"></h2><p id="host-confirm-text"></p><div class="dialog-actions"><button id="host-confirm-cancel">CANCEL</button><button id="host-confirm-yes" class="positive">CONFIRM</button></div></dialog>
   <dialog id="manage-dialog" class="host-dialog"><div class="dialog-heading"><h2 id="manage-title"></h2><button id="manage-close" class="icon-button" aria-label="Close player management">×</button></div><p id="manage-info"></p><div id="manage-between"><label for="manage-amount">CHIP AMOUNT</label><input id="manage-amount" type="number" min="0" max="9999999999" step="1" inputmode="numeric"><div class="manage-buttons"><button id="correct-stack">SET STACK</button><button id="rebuy-player">ADD REBUY</button><button id="sit-out-player">SIT OUT</button><button id="remove-player" class="quiet-danger">REMOVE PLAYER</button></div></div><button id="recover-player" class="full-width">ISSUE RECOVERY LINK</button><p id="manage-error" class="form-message" role="alert"></p><div id="recovery-result" hidden><label for="recovery-url">ONE-TIME LINK · EXPIRES IN 10 MINUTES</label><input id="recovery-url" readonly><button id="copy-recovery">COPY RECOVERY LINK</button><p>Give this privately to the seated player. Opening it replaces their previous browser session.</p></div></dialog>

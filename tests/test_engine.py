@@ -504,7 +504,6 @@ def test_rebuy_disabled_and_midhand_admin_changes_rejected():
         ("remove", {"player_id": "p0"}),
         ("stack", {"player_id": "p0", "amount": 20}),
         ("sit_out", {"player_id": "p0", "value": True}),
-        ("seat", {"order": ["p1", "p0", "p2"]}),
     ]:
         with pytest.raises(RuleError):
             engine.execute(command, **args)
@@ -520,6 +519,104 @@ def test_seating_and_initial_dealer():
     assert engine.state.actor is None
     engine.execute("confirm_deal")
     assert engine.state.actor == "p1"
+
+
+def test_scheduled_seating_keeps_live_turns_and_selects_next_dealer():
+    engine = game()
+    before = deepcopy(engine.state.to_dict())
+    order = ["p0", "p2", "p1"]
+    engine.execute("seat", order=order)
+    assert engine.state.pending_seating == order
+    assert engine.state.to_dict() | {"history": [], "pending_seating": None} == before | {
+        "history": [],
+        "pending_seating": None,
+    }
+    act(engine, "call")
+    assert engine.state.actor == "p1"
+    act(engine, "call")
+    assert engine.state.actor == "p2"
+    act(engine, "check")
+    confirm_cards(engine)
+    assert engine.state.actor == "p1"
+    finish_checked_hand(engine)
+    assert [p.id for p in engine.state.players] == ["p0", "p1", "p2"]
+    assert engine.dealer_id() == "p2"
+    assert engine.player_view("p2")["dealer_task"]["kind"] == "start"
+    assert engine.player_view("p1")["dealer_task"] is None
+    engine.execute("start_hand")
+    assert [p.id for p in engine.state.players] == order
+    assert engine.state.pending_seating is None
+    assert (engine.state.dealer, engine.state.small_blind, engine.state.big_blind) == (
+        "p2",
+        "p1",
+        "p0",
+    )
+    confirm_cards(engine)
+    assert engine.state.actor == "p2"
+
+
+def test_scheduled_seating_preserves_current_odd_chip_payout():
+    engine = showdown_fixture([101, 101, 101])
+    engine.execute("seat", order=["p0", "p2", "p1"])
+    assert engine.preview_payout({"0": ["p1", "p2"]}) == {"p1": 152, "p2": 151}
+
+
+def test_scheduled_seating_survives_undo_join_restart_and_cancellation():
+    engine = game()
+    act(engine, "call")
+    engine.execute("seat", order=["p0", "p2", "p1"])
+    engine.execute("join", name="Late player", player_id="late")
+    engine = Engine.restore(deepcopy(engine.export()))
+    engine.execute("undo_action", confirmed=True)
+    assert engine.state.pending_seating == ["p0", "p2", "p1", "late"]
+    assert [p.id for p in engine.state.players] == ["p0", "p1", "p2", "late"]
+    act(engine, "call")
+    engine.execute("seat", order=["p0", "p1", "p2", "late"])
+    engine.execute("undo_action", confirmed=True)
+    assert engine.state.pending_seating is None
+    engine.check_invariants()
+
+
+@pytest.mark.parametrize("complete", [False, True])
+def test_seating_between_hands_applies_immediately(complete):
+    engine = game(start=complete)
+    if complete:
+        engine.execute("seat", order=["p0", "p2", "p1"])
+        finish_checked_hand(engine)
+        engine.execute("remove", player_id="p2")
+        assert engine.state.pending_seating == ["p0", "p1"]
+    order = [p.id for p in reversed(engine.state.players)]
+    engine.execute("seat", order=order)
+    assert [p.id for p in engine.state.players] == order
+    assert engine.state.pending_seating is None
+
+
+@pytest.mark.parametrize(
+    "order",
+    [None, "p0,p1,p2", ["p0", "p1"], ["p0", "p1", "p1"], ["p0", "p1", "missing"], ["p0", "p1", {}]],
+)
+def test_invalid_seating_never_mutates_hand(order):
+    engine = game()
+    engine.execute("seat", order=["p0", "p2", "p1"])
+    before = deepcopy(engine.export())
+    with pytest.raises(RuleError):
+        engine.execute("seat", order=order)
+    assert engine.export() == before
+
+
+def test_seating_allowed_while_paused_and_dealing_but_rejected_after_end():
+    engine = game(start=False)
+    engine.execute("start_hand")
+    engine.execute("pause", value=True)
+    engine.execute("seat", order=["p0", "p2", "p1"])
+    assert engine.state.actor is None
+    assert engine.state.cards_pending == "hole"
+    assert engine.state.paused
+    engine.execute("end", confirmed=True)
+    before = deepcopy(engine.export())
+    with pytest.raises(RuleError):
+        engine.execute("seat", order=["p0", "p1", "p2"])
+    assert engine.export() == before
 
 
 def test_pausing_blocks_actions_across_dealer_confirmed_streets():

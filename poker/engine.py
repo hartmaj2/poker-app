@@ -148,6 +148,8 @@ class Engine:
         if self.state.chip_supply + amount > MAX_SAFE_CHIPS:
             raise RuleError("The table has reached its chip accounting limit.")
         self.state.players.append(Player(player_id, name, amount))
+        if self.state.pending_seating is not None:
+            self.state.pending_seating.append(player_id)
         self.state.chip_supply += amount
         self.log(f"{name} joins with {amount:,}")
         return player_id
@@ -161,16 +163,34 @@ class Engine:
             self.state.dealer = order[-1].id if order else None
         self.state.chip_supply -= player.stack
         self.state.players.remove(player)
+        if self.state.pending_seating is not None:
+            self.state.pending_seating.remove(player_id)
         self.log(f"Host removes {player.name}; cash-out {player.stack:,}")
 
     def seat(self, order: list[str]) -> None:
-        self.between_hands()
-        if not isinstance(order, list) or len(order) != len(self.state.players):
+        if self.state.phase == Phase.ENDED:
+            raise RuleError("Create a new game before changing seating.")
+        if (
+            not isinstance(order, list)
+            or len(order) != len(self.state.players)
+            or any(not isinstance(pid, str) for pid in order)
+        ):
             raise RuleError("Seating must include every player exactly once.")
         if set(order) != {p.id for p in self.state.players} or len(set(order)) != len(order):
             raise RuleError("Seating must include every player exactly once.")
-        self.state.players = [self.player(pid) for pid in order]
-        self.log("Host updates clockwise seating order")
+        if self.state.phase in BETWEEN_HANDS:
+            self.state.players = [self.player(pid) for pid in order]
+            self.state.pending_seating = None
+            self.log("Host updates clockwise seating order")
+        else:
+            self.state.pending_seating = (
+                None if order == [p.id for p in self.state.players] else list(order)
+            )
+            self.log(
+                "Host schedules clockwise seating order for next hand"
+                if self.state.pending_seating is not None
+                else "Host cancels next-hand seating change"
+            )
 
     def select_dealer(self, player_id: str) -> None:
         if self.state.phase != Phase.LOBBY:
@@ -205,8 +225,10 @@ class Engine:
         player.sitting_out = value
         self.log(f"Host: {player.name} {'sits out' if value else 'returns'}")
 
-    def clockwise(self, after: str | None, candidates: list[Player]) -> list[Player]:
-        seats = self.state.players
+    def clockwise(
+        self, after: str | None, candidates: list[Player], *, seats: list[Player] | None = None
+    ) -> list[Player]:
+        seats = self.state.players if seats is None else seats
         if not seats:
             return []
         index = next((i for i, p in enumerate(seats) if p.id == after), -1)
@@ -226,6 +248,10 @@ class Engine:
         active = [p for p in state.players if not p.sitting_out and p.stack > 0]
         if len(active) < 2:
             raise RuleError("At least two players with chips must be sitting in.")
+        if state.pending_seating is not None:
+            state.players = [self.player(pid) for pid in state.pending_seating]
+            state.pending_seating = None
+            self.log("Clockwise seating order changes for next hand")
         if state.pending_blinds:
             state.config = replace(state.config, **state.pending_blinds)
             state.pending_blinds = None
@@ -264,15 +290,20 @@ class Engine:
 
     def next_dealer(self) -> str | None:
         state = self.state
-        active = [p for p in state.players if not p.sitting_out and p.stack > 0]
+        seats = (
+            state.players
+            if state.pending_seating is None
+            else [self.player(pid) for pid in state.pending_seating]
+        )
+        active = [p for p in seats if not p.sitting_out and p.stack > 0]
         if len(active) < 2:
             return None
         if not state.hand_number:
             return state.dealer if state.dealer in {p.id for p in active} else active[0].id
         if len(active) == 2 and state.big_blind:
-            bb = self.clockwise(state.big_blind, active)[0]
+            bb = self.clockwise(state.big_blind, active, seats=seats)[0]
             return next(p.id for p in active if p.id != bb.id)
-        return self.clockwise(state.dealer, active)[0].id
+        return self.clockwise(state.dealer, active, seats=seats)[0].id
 
     def dealer_id(self) -> str | None:
         return self.next_dealer() if self.state.phase in BETWEEN_HANDS else self.state.dealer
@@ -628,6 +659,7 @@ class Engine:
             raise RuleError("No action to undo in the current hand.")
         paused = self.state.paused
         pending_blinds = deepcopy(self.state.pending_blinds)
+        pending_seating = deepcopy(self.state.pending_seating)
         # Joining mid-hand is a buy-in, not an undoable betting action.
         current_players = {p.id: p for p in self.state.players}
         self.state = State.from_dict(self.undo.pop())
@@ -640,6 +672,9 @@ class Engine:
         if self.state.pending_blinds != pending_blinds:
             self.log("Host's next-hand blind settings preserved through undo")
         self.state.pending_blinds = pending_blinds
+        if self.state.pending_seating != pending_seating:
+            self.log("Host's next-hand seating order preserved through undo")
+        self.state.pending_seating = pending_seating
         for player in missing:
             self.log(f"{player.name} joins with {player.stack:,} (buy-in preserved through undo)")
         self.log("Host undoes last action")
@@ -672,6 +707,9 @@ class Engine:
             replace(state.config, **state.pending_blinds).validate()
         assert len(state.players) <= 10
         assert len({p.id for p in state.players}) == len(state.players)
+        if state.pending_seating is not None:
+            assert len(state.pending_seating) == len(state.players)
+            assert set(state.pending_seating) == {p.id for p in state.players}
         assert len({p.name.casefold() for p in state.players}) == len(state.players)
         for player in state.players:
             for amount in (player.stack, player.bet, player.contribution):

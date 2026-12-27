@@ -1,6 +1,7 @@
 import {$, $$, api, Connection, escapeHTML as esc, number as n} from './common.js';
 
 let data, state, selectedPlayer, preview, selectedWinners, initializedSettings = false, busy = false;
+let seatingOrder = [], seatingEdited = false;
 const phaseNames = {lobby: 'LOBBY', preflop: 'PRE-FLOP', flop: 'FLOP', turn: 'TURN', river: 'RIVER', showdown: 'SHOWDOWN', complete: 'HAND COMPLETE', ended: 'GAME ENDED'};
 const connection = new Connection({host: true, onState: render, onConnection: online => {
   $('#host-connection').textContent = online ? 'CONNECTED' : 'RECONNECTING';
@@ -9,7 +10,7 @@ const connection = new Connection({host: true, onState: render, onConnection: on
 }});
 
 function error(message = '') {
-  for (const id of ['#host-error', '#settings-error']) { $(id).textContent = message; $(id).hidden = !message; }
+  for (const id of ['#host-error', '#settings-error', '#seating-error']) { $(id).textContent = message; $(id).hidden = !message; }
 }
 function betweenHands() { return ['lobby', 'complete'].includes(state?.phase); }
 function playerName(id) { return state.players.find(p => p.id === id)?.name || '—'; }
@@ -29,6 +30,21 @@ function fillSettings() {
   $('#default-stack').value = c.starting_stack;
   $('#individual-stacks').checked = c.individual_stacks;
   $('#allow-rebuys').checked = c.rebuys;
+  seatingEdited = false;
+  renderSeating();
+}
+function renderSeating() {
+  const current = state.players.map(p => p.id), saved = state.pending_seating || current;
+  if (!seatingEdited) seatingOrder = [...saved];
+  else seatingOrder = [...seatingOrder.filter(id => current.includes(id)), ...current.filter(id => !seatingOrder.includes(id))];
+  $('#seating-settings').hidden = !data.created || state.phase === 'ended';
+  $('#seating-current').textContent = `Current: ${current.map(playerName).join(' → ') || 'No players seated.'}`;
+  $('#seating-scheduled').hidden = !state.pending_seating;
+  $('#seating-scheduled').textContent = state.pending_seating ? `Next hand: ${state.pending_seating.map(playerName).join(' → ')}` : '';
+  $('#seating-effective').textContent = betweenHands() ? 'Arrange players clockwise. Saving applies the order for the next hand.' : `Arrange players clockwise for hand ${state.hand_number + 1}. This hand keeps the current order.`;
+  $('#seating-list').innerHTML = seatingOrder.map((id, index) => `<li><span class="seat-number">${String(index + 1).padStart(2, '0')}</span><strong>${esc(playerName(id))}</strong><div class="seating-arrows"><button type="button" data-seat-move="-1" data-id="${id}" aria-label="Move ${esc(playerName(id))} counterclockwise" data-unavailable="${index === 0}">↑</button><button type="button" data-seat-move="1" data-id="${id}" aria-label="Move ${esc(playerName(id))} clockwise" data-unavailable="${index === seatingOrder.length - 1}">↓</button></div></li>`).join('');
+  $('#save-seating').dataset.unavailable = String(seatingOrder.join(',') === saved.join(','));
+  $('#reset-seating').dataset.unavailable = String(seatingOrder.join(',') === current.join(','));
 }
 function render(next) {
   data = next;
@@ -49,6 +65,7 @@ function render(next) {
   $('#blind-scheduled').hidden = !nextBlinds;
   $('#blind-scheduled').textContent = nextBlinds ? `Next hand ${nextBlinds}` : '';
   $('#blind-effective').textContent = !created || lobby || ended ? 'Choose the blinds for your table.' : complete ? 'These blinds apply when you start the next hand.' : `Changes apply from hand ${state.hand_number + 1}. This hand keeps ${stakes}.`;
+  renderSeating();
   $('#players-panel').hidden = !created;
   $('#activity-panel').hidden = !created;
   $('#host-top-actions').hidden = !created || ended;
@@ -147,6 +164,26 @@ $('#setup-form').onsubmit = async event => {
     if (result) $('#settings-sidebar').close();
   }
 };
+$('#seating-list').onclick = event => {
+  const button = event.target.closest('button[data-seat-move]');
+  if (!button || button.disabled) return;
+  const index = seatingOrder.indexOf(button.dataset.id), target = index + Number(button.dataset.seatMove);
+  if (index < 0 || target < 0 || target >= seatingOrder.length) return;
+  [seatingOrder[index], seatingOrder[target]] = [seatingOrder[target], seatingOrder[index]];
+  seatingEdited = true;
+  renderSeating(); updateDisabled();
+};
+$('#reset-seating').onclick = () => {
+  seatingOrder = state.players.map(p => p.id);
+  seatingEdited = true;
+  renderSeating(); updateDisabled();
+};
+$('#save-seating').onclick = async () => {
+  if (await command('seat', {order:seatingOrder})) {
+    seatingEdited = false;
+    renderSeating(); updateDisabled();
+  }
+};
 $('#resume-button').onclick = () => command('resume_saved');
 $('#pause-button').onclick = () => command('pause', {value: !state.paused});
 $('#undo-button').onclick = async () => { if (await confirm('Undo the last action?', 'The complete state before the last action will be restored.', 'UNDO ACTION')) await command('undo_action', {confirmed:true}); };
@@ -212,6 +249,7 @@ function openPanel(id) {
   $$('.side-panel').forEach(panel => { if (panel.open) panel.close(); });
   $(`#${id}`).showModal();
   $(`[aria-controls="${id}"]`).setAttribute('aria-expanded', 'true');
+  updateDisabled();
 }
 $('#join-toggle').onclick = () => openPanel('join-sidebar');
 $('#settings-toggle').onclick = () => openPanel('settings-sidebar');

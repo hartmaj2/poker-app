@@ -500,6 +500,71 @@ def test_host_changes_blinds_for_next_hand_without_changing_live_actions(table):
     assert next_hand["players"][1]["bet"] == 10
 
 
+def test_host_schedules_seating_in_settings_and_next_dealer_uses_it(table):
+    browser_name, players = table
+    players.create()
+    alice = players.join("Alice")
+    bob = players.join("Bob")
+    carol = players.join("Carol")
+    players.start()
+    host = players.host
+    host.locator("#settings-toggle").click()
+    seating = host.locator("#seating-list")
+    expect(seating.locator("strong")).to_have_text(["Alice", "Bob", "Carol"])
+    expect(host.locator("#save-seating")).to_be_disabled()
+    expect(
+        seating.get_by_role("button", name="Move Alice counterclockwise", exact=True)
+    ).to_be_disabled()
+    seating.get_by_role("button", name="Move Carol counterclockwise", exact=True).click()
+    alice.get_by_role("button", name="CALL 10", exact=True).click()
+    expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
+    expect(seating.locator("strong")).to_have_text(["Alice", "Carol", "Bob"])
+    host.locator("#save-seating").click()
+    expect(host.locator("#seating-scheduled")).to_have_text("Next hand: Alice → Carol → Bob")
+    expect(host.locator("#players-list .seat-person strong")).to_have_text(
+        ["Alice", "Bob", "Carol"]
+    )
+    bob.get_by_role("button", name="CALL 5", exact=True).click()
+    expect(carol.locator("#player-status")).to_have_text("YOUR TURN")
+    host.reload()
+    expect(host.locator("#host-connection")).to_have_text("CONNECTED")
+    host.locator("#settings-toggle").click()
+    expect(seating.locator("strong")).to_have_text(["Alice", "Carol", "Bob"])
+    host.locator("#reset-seating").click()
+    host.locator("#save-seating").click()
+    expect(host.locator("#seating-scheduled")).to_be_hidden()
+    assert players.state()["state"]["pending_seating"] is None
+    seating.get_by_role("button", name="Move Carol counterclockwise", exact=True).click()
+    host.locator("#save-seating").click()
+    expect(host.locator("#seating-scheduled")).to_be_visible()
+    players.screenshot(host, f"{browser_name}-host-seating-sidebar.png", full_page=False)
+    host.get_by_role("button", name="Close settings sidebar").click()
+    carol.get_by_role("button", name="CHECK", exact=True).click()
+    for phase in ["FLOP", "TURN", "RIVER"]:
+        expect(host.locator("#round-name")).to_have_text(phase)
+        players.confirm_deal()
+        for page in [bob, carol, alice]:
+            expect(page.locator("#player-status")).to_have_text("YOUR TURN")
+            page.get_by_role("button", name="CHECK", exact=True).click()
+    expect(host.locator("#showdown-panel")).to_be_visible()
+    host.locator("#pot-winners input").nth(0).check()
+    host.locator("#preview-payout").click()
+    host.locator("#payout-confirm").click()
+    expect(carol.locator("#dealer-title")).to_have_text("Ready to deal?")
+    expect(bob.locator("#dealer-open")).to_be_hidden()
+    carol.locator("#dealer-confirm").click()
+    players.confirm_deal()
+    expect(carol.locator("#player-status")).to_have_text("YOUR TURN")
+    expect(host.locator("#players-list .seat-person strong")).to_have_text(
+        ["Alice", "Carol", "Bob"]
+    )
+    next_hand = players.state()["state"]
+    assert next_hand["pending_seating"] is None
+    assert next_hand["dealer"] == next_hand["players"][1]["id"]
+    assert next_hand["small_blind"] == next_hand["players"][2]["id"]
+    assert next_hand["big_blind"] == next_hand["players"][0]["id"]
+
+
 @pytest.mark.parametrize("viewport", [(320, 568), (844, 390)])
 def test_dealer_popup_reopens_and_blocks_betting_after_refresh(table, viewport):
     browser_name, players = table

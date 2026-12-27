@@ -326,6 +326,8 @@ def test_persistence_restart_resume_and_durable_duplicate_receipt(tmp_path):
         assert (
             command(backend, "set_blinds", {"small_blind": 10, "big_blind": 20}).status_code == 200
         )
+        order = [p["id"] for p in reversed(get_state(backend)["state"]["players"])]
+        assert command(backend, "seat", {"order": order}).status_code == 200
         snapshot = app.state.table.engine.export()
         original_revision = app.state.table.revision
     restored_app = create_app(database)
@@ -357,6 +359,7 @@ def test_persistence_restart_resume_and_durable_duplicate_receipt(tmp_path):
             "small_blind": 10,
             "big_blind": 20,
         }
+        assert restored_app.state.table.engine.state.pending_seating == order
 
 
 def test_host_only_blind_updates_are_atomic_and_revision_checked(backend):
@@ -380,6 +383,32 @@ def test_host_only_blind_updates_are_atomic_and_revision_checked(backend):
         ).status_code
         == 409
     )
+
+
+def test_host_only_seating_updates_are_atomic_and_revision_checked(backend):
+    create(backend)
+    alice, alice_id = join(backend, "Alice")
+    _, bob_id = join(backend, "Bob")
+    _, carol_id = join(backend, "Carol")
+    start_dealt_hand(backend)
+    before = get_state(backend)
+    order = [alice_id, carol_id, bob_id]
+    args = {"order": order}
+    assert command(backend, "seat", args, cookie=alice, host=False).status_code == 403
+    assert command(backend, "seat", {"order": [alice_id, bob_id, bob_id]}).status_code == 422
+    assert get_state(backend) == before
+    assert command(backend, "seat", args).status_code == 200
+    current = get_state(backend)
+    assert current["state"]["pending_seating"] == order
+    assert current["state"]["players"] == before["state"]["players"]
+    assert current["state"]["actor"] == before["state"]["actor"]
+    assert (
+        command(
+            backend, "seat", {"order": list(reversed(order))}, revision=before["revision"]
+        ).status_code
+        == 409
+    )
+    assert get_state(backend) == current
 
 
 def test_closing_action_broadcasts_the_next_street_atomically(backend):

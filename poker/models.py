@@ -81,6 +81,7 @@ class Pot:
 class State:
     config: Config = field(default_factory=Config)
     pending_blinds: dict[str, int] | None = None
+    pending_seating: list[str] | None = None
     players: list[Player] = field(default_factory=list)
     phase: Phase = Phase.LOBBY
     hand_number: int = 0

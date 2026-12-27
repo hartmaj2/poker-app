@@ -59,7 +59,7 @@ Run **one server process / one worker per database**. Do not launch multiple ins
 6. The dealer’s phone opens one clear instruction: **Deal 2 cards each**, then **Deal 3 cards** for the flop and **Deal 1 card** for the turn and river, with burn-card reminders. After physically dealing, tap **Cards dealt**. Betting stays disabled on every phone until confirmation. After an all-in, confirm each remaining board street before choosing winners.
 7. At showdown, the dealer’s phone opens **Who won?** Select winners separately for each pot (select multiple players for ties), tap **Review payouts**, then **Confirm payouts**. Single-eligible pots are selected automatically. The next eligible dealer gets **Start hand** on their own phone; a new hand always needs that explicit tap.
 
-Players arriving during a hand wait for the next hand. Rebuys, stack corrections, seat changes, sitting out and removal are available between hands through the seat’s **···** button. Changes affecting chips require confirmation and appear in the history. Host **Resolve turn** permits a confirmed check/call or fold on someone’s behalf; disconnected players are never automatically folded.
+Players arriving during a hand wait for the next hand. Rebuys, stack corrections, sitting out and removal are available between hands through the seat’s **···** button. Seating arrows are available between hands, and **Settings → Seating order** can schedule a new order during play. Changes affecting chips require confirmation and appear in the history. Host **Resolve turn** permits a confirmed check/call or fold on someone’s behalf; disconnected players are never automatically folded.
 
 ## Dealer phone flow
 
@@ -69,15 +69,19 @@ Dealer instructions appear only when a physical action or decision is needed. Cl
 
 During showdown only, the dealer sees eligible players’ names and pot amounts to select winners and review awards; other phones retain their private scoreboard. The next dealer sees the preceding payout summary. Dealer sessions can only start a hand, confirm physical dealing, and settle pots, in addition to their own betting actions. They cannot change blinds, stacks, seating, pause, undo, or recover sessions. Host controls retain a **Cards dealt** fallback, winner selection and next-hand start if the dealer’s phone is unavailable. Use host Pause, Undo or session recovery for mistakes or connection trouble.
 
-## Host screen and changing blinds
+## Host screen, blinds and seating
 
 The main screen contains the existing total-pot/round/current-bet/hand display, the current actor, enlarged seats with readable names/stacks/bets, and recent history. There is no permanent sidebar, housekeeping copy, or separate pot-breakdown widget. Pot eligibility and individual pot amounts appear when needed for showdown winner selection and payout review.
 
-Use **Join QR** to open the joining sidebar and **Settings** to open the blind settings sidebar. Both are closed by default, overlay the screen without shrinking the seats, and support ×, Escape and outside-click closing.
+Use **Join QR** to open the joining sidebar and **Settings** to edit blinds and seating. Both are closed by default, overlay the screen without shrinking the seats, and support ×, Escape and outside-click closing.
 
 Blinds can be changed **after play has started**. Open **Settings**, edit the small and big blinds, and choose **Save blinds**. During a live hand (including showdown), the change is scheduled for the **next hand**; every street in the current hand keeps its original blinds and minimum bet/raise rules. The toolbar and settings sidebar show current and scheduled values separately. Applying the current blind values cancels a scheduled change. Between hands, blind changes apply immediately to the next hand's setup. Starting that hand posts the updated blinds automatically.
 
 Blind changes are host-authorized, validated, recorded in history and saved in SQLite. Betting undo preserves the latest scheduled blind settings. Starting stacks and buy-in options remain setup-only settings.
+
+To change seats after play starts, open **Settings → Seating order**, use the arrows to arrange players clockwise, and choose **Save seating**. During a hand, the saved order applies to the **next hand**; current turn order, dealer, blinds and odd-chip payouts keep the current order. The sidebar shows both current and scheduled seating. Choose **Use current order**, then **Save seating** to cancel a scheduled change. Between hands, saving applies the order immediately for the next hand. Closing Settings discards unsaved edits.
+
+Scheduled seating survives undo and server restart. New arrivals are appended to the scheduled order; removing a player between hands also removes their scheduled seat. The next dealer’s phone prompt and blind rotation use the saved order for the next hand.
 
 ## Local network and troubleshooting
 

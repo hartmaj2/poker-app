@@ -2005,6 +2005,53 @@ dialog::backdrop {
 .side-panel .settings-toggles label {
   font-size:12px;
 }
+.seating-settings {
+  border-top:1px solid #dce1d4;
+  padding-top:24px;
+}
+.seating-settings h3 {
+  font-size:18px;
+  font-weight:500;
+}
+.seating-settings .settings-hint {
+  margin:12px 0;
+  overflow-wrap:anywhere;
+}
+#seating-scheduled {
+  color:#315939;
+  font-weight:600;
+}
+.seating-list {
+  list-style:none;
+  padding:0;
+  margin:18px 0;
+}
+.seating-list li {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:8px 0;
+  border-bottom:1px solid #e8ebdf;
+}
+.seating-list strong {
+  flex:1;
+  min-width:0;
+  overflow-wrap:anywhere;
+  font-size:14px;
+  font-weight:600;
+}
+.seating-arrows {
+  display:flex;
+  gap:4px;
+}
+.seating-arrows button {
+  min-width:44px;
+  padding:8px;
+  border-color:#dce1d4;
+}
+.seating-settings>.full-width {
+  margin-bottom:10px;
+}
 @media(max-width:850px) {
   .host-header {
     gap:12px;
