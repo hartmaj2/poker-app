@@ -2040,7 +2040,7 @@ dialog::backdrop {
 #stack-form .dialog-actions {
   margin-top:24px;
 }
-#stack-amount {
+#stack-dialog #stack-amount {
   font-size:24px;
 }
 @media(max-width:850px) {

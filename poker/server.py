@@ -61,7 +61,7 @@ class Table:
         elif role == "player" and player_id in {p.id for p in self.engine.state.players}:
             state = self.engine.player_view(player_id)
             if self.recovery_required:
-                state.update(actions={}, dealer_task=None, status="Waiting for host to resume")
+                state.update(actions={}, dealer_task=None, status="Waiting for host")
             result["player"] = state
         else:
             result.update(
