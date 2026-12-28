@@ -1,7 +1,7 @@
 import {$, $$, api, Connection, escapeHTML as esc, number as n} from './common.js';
 
-let data, state, selectedPlayer, preview, selectedWinners, initializedSettings = false, busy = false;
-let seatingOrder = [], seatingEdited = false;
+let data, state, preview, selectedWinners, initializedSettings = false, busy = false;
+let seatingOrder = [], seatingEdited = false, stackPlayer;
 const phaseNames = {lobby: 'LOBBY', preflop: 'PRE-FLOP', flop: 'FLOP', turn: 'TURN', river: 'RIVER', showdown: 'SHOWDOWN', complete: 'HAND COMPLETE', ended: 'GAME ENDED'};
 // Match administrative message formats, so a player named "Host" stays visible.
 const administrativeHistory = [
@@ -30,7 +30,7 @@ const connection = new Connection({host: true, onState: render, onConnection: on
 }});
 
 function error(message = '') {
-  for (const id of ['#host-error', '#settings-error', '#seating-error']) { $(id).textContent = message; $(id).hidden = !message; }
+  for (const id of ['#host-error', '#settings-error', '#seating-error', '#stack-error']) { $(id).textContent = message; $(id).hidden = !message; }
 }
 function betweenHands() { return ['lobby', 'complete'].includes(state?.phase); }
 function playerName(id) { return state.players.find(p => p.id === id)?.name || '—'; }
@@ -41,6 +41,7 @@ function updateDisabled() {
   $$('.host-main button, .host-header button, .side-panel button').forEach(button => {
     if (!button.dataset.allowedOffline) button.disabled = busy || !connection?.online || button.dataset.unavailable === 'true';
   });
+  $('#stack-save').disabled = busy || !connection?.online || !betweenHands() || !state?.players.some(p => p.id === stackPlayer);
 }
 function fillSettings() {
   const c = state.config;
@@ -58,11 +59,9 @@ function renderSeating() {
   if (!seatingEdited) seatingOrder = [...saved];
   else seatingOrder = [...seatingOrder.filter(id => current.includes(id)), ...current.filter(id => !seatingOrder.includes(id))];
   $('#seating-settings').hidden = !data.created || state.phase === 'ended';
-  $('#seating-current').textContent = `Current: ${current.map(playerName).join(' → ') || 'No players seated.'}`;
   $('#seating-scheduled').hidden = !state.pending_seating;
   $('#seating-scheduled').textContent = state.pending_seating ? `Next hand: ${state.pending_seating.map(playerName).join(' → ')}` : '';
-  $('#seating-effective').textContent = betweenHands() ? 'Arrange players clockwise. Saving applies the order for the next hand.' : `Arrange players clockwise for hand ${state.hand_number + 1}. This hand keeps the current order.`;
-  $('#seating-list').innerHTML = seatingOrder.map((id, index) => `<li><span class="seat-number">${String(index + 1).padStart(2, '0')}</span><strong>${esc(playerName(id))}</strong><div class="seating-arrows"><button type="button" data-seat-move="-1" data-id="${id}" aria-label="Move ${esc(playerName(id))} counterclockwise" data-unavailable="${index === 0}">↑</button><button type="button" data-seat-move="1" data-id="${id}" aria-label="Move ${esc(playerName(id))} clockwise" data-unavailable="${index === seatingOrder.length - 1}">↓</button></div></li>`).join('');
+  $('#seating-list').innerHTML = seatingOrder.map((id, index) => `<li><span class="seat-number">${String(index + 1).padStart(2, '0')}</span><strong>${esc(playerName(id))}</strong><div class="seat-controls"><button type="button" data-seat-move="-1" data-id="${id}" aria-label="Move ${esc(playerName(id))} counterclockwise" title="Move counterclockwise" data-unavailable="${index === 0}">↑</button><button type="button" data-seat-move="1" data-id="${id}" aria-label="Move ${esc(playerName(id))} clockwise" title="Move clockwise" data-unavailable="${index === seatingOrder.length - 1}">↓</button><span class="seat-controls-divider" aria-hidden="true">|</span><button type="button" class="quiet-danger" data-seat-action="remove" data-id="${id}" aria-label="Remove ${esc(playerName(id))}" title="Remove player" data-unavailable="${!betweenHands()}">×</button><button type="button" data-seat-action="stack" data-id="${id}" aria-label="Set chips for ${esc(playerName(id))}" title="Set chips" data-unavailable="${!betweenHands()}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="16" cy="5" rx="6" ry="2"/><path d="M22 5v12c0 1.1-2.7 2-6 2M22 9c0 1.1-2.7 2-6 2M22 13c0 1.1-2.7 2-6 2"/><circle cx="8.5" cy="14" r="7"/><circle cx="8.5" cy="14" r="4.3"/><path d="M8.5 7v1.5M8.5 19.5V21M1.5 14H3M14 14h1.5M3.55 9.05l1.06 1.06M12.39 17.89l1.06 1.06M3.55 18.95l1.06-1.06M12.39 10.11l1.06-1.06"/></svg></button></div></li>`).join('');
   $('#save-seating').dataset.unavailable = String(seatingOrder.join(',') === saved.join(','));
   $('#reset-seating').dataset.unavailable = String(seatingOrder.join(',') === current.join(','));
 }
@@ -84,7 +83,6 @@ function render(next) {
   $('#blind-current').textContent = `Current blinds ${stakes}`;
   $('#blind-scheduled').hidden = !nextBlinds;
   $('#blind-scheduled').textContent = nextBlinds ? `Next hand ${nextBlinds}` : '';
-  $('#blind-effective').textContent = !created || lobby || ended ? 'Choose the blinds for your table.' : complete ? 'These blinds apply when you start the next hand.' : `Changes apply from hand ${state.hand_number + 1}. This hand keeps ${stakes}.`;
   renderSeating();
   $('#players-panel').hidden = !created;
   $('#host-top-actions').hidden = !created || ended;
@@ -105,7 +103,7 @@ function render(next) {
     const status = p.sitting_out ? 'SITTING OUT' : !p.in_hand && !lobby && !complete && !ended ? 'NEXT HAND' : p.folded && !complete && !ended ? 'FOLDED' : p.all_in ? 'ALL-IN' : active ? state.paused ? 'PAUSED' : 'TO ACT' : p.stack === 0 ? 'NO CHIPS' : 'READY';
     const order = betweenHands() ? `<div class="seat-arrows"><button data-move="-1" data-id="${p.id}" aria-label="Move ${esc(p.name)} counterclockwise" ${index === 0 ? 'data-unavailable="true"' : ''}>↑</button><button data-move="1" data-id="${p.id}" aria-label="Move ${esc(p.name)} clockwise" ${index === state.players.length - 1 ? 'data-unavailable="true"' : ''}>↓</button></div>` : '';
     const dealerButton = lobby ? `<button class="dealer-select ${state.dealer === p.id ? 'selected' : ''}" data-dealer="${p.id}" title="Choose initial dealer" aria-label="Choose ${esc(p.name)} as dealer">D</button>` : '';
-    return `<tr class="${active ? 'acting-row' : ''}"><td><div class="seat-cell"><span class="seat-number">${String(index + 1).padStart(2,'0')}</span>${order}<div class="seat-person"><strong>${esc(p.name)}</strong><span class="presence ${p.connected ? 'online' : ''}"><span class="live-dot"></span>${p.connected ? 'Connected' : 'Disconnected'}</span></div><span class="badges">${lobby ? dealerButton : badges(p)}</span></div></td><td class="table-stack">${n(p.stack)}</td><td class="table-contribution"><span class="committed-value">${n(p.contribution)}</span></td><td><span class="status-pill ${active ? 'active' : ''}">${status}</span></td><td><button class="manage-player" data-manage="${p.id}" aria-label="Manage ${esc(p.name)}">···</button></td></tr>`;
+    return `<tr class="${active ? 'acting-row' : ''}"><td><div class="seat-cell"><span class="seat-number">${String(index + 1).padStart(2,'0')}</span>${order}<div class="seat-person"><strong>${esc(p.name)}</strong><span class="presence ${p.connected ? 'online' : ''}"><span class="live-dot"></span>${p.connected ? 'Connected' : 'Disconnected'}</span></div><span class="badges">${lobby ? dealerButton : badges(p)}</span></div></td><td class="table-stack">${n(p.stack)}</td><td class="table-contribution"><span class="committed-value">${n(p.contribution)}</span></td><td><span class="status-pill ${active ? 'active' : ''}">${status}</span></td></tr>`;
   }).join('');
   const history = created ? state.history.filter(line => !administrativeHistory.some(pattern => pattern.test(line))).slice(-30).reverse() : [];
   $('#history-empty').hidden = history.length > 0;
@@ -116,7 +114,7 @@ function render(next) {
   $('#showdown-panel').hidden = !showdown;
   if (showdown) renderWinners();
   if (preview && preview.revision !== next.revision) { $('#payout-dialog').close(); preview = null; }
-  if (selectedPlayer && $('#manage-dialog').open) refreshManage();
+  if ($('#stack-dialog').open && (!betweenHands() || !state.players.some(p => p.id === stackPlayer))) $('#stack-dialog').close();
   updateDisabled();
 }
 
@@ -156,9 +154,16 @@ $('#setup-form').onsubmit = async event => {
     if (result) $('#settings-sidebar').close();
   }
 };
-$('#seating-list').onclick = event => {
-  const button = event.target.closest('button[data-seat-move]');
+$('#seating-list').onclick = async event => {
+  const button = event.target.closest('button');
   if (!button || button.disabled) return;
+  const id = button.dataset.id, action = button.dataset.seatAction;
+  if (action) {
+    if (action === 'stack') { openStack(id); return; }
+    if (action === 'remove') await removePlayer(id);
+    ($(`#seating-list [data-seat-action="${action}"][data-id="${id}"]`) || $('#seating-title')).focus();
+    return;
+  }
   const index = seatingOrder.indexOf(button.dataset.id), target = index + Number(button.dataset.seatMove);
   if (index < 0 || target < 0 || target >= seatingOrder.length) return;
   [seatingOrder[index], seatingOrder[target]] = [seatingOrder[target], seatingOrder[index]];
@@ -189,57 +194,57 @@ $('#players-list').onclick = async event => {
     [order[index], order[target]] = [order[target], order[index]];
     await command('seat', {order});
   } else if (button.dataset.dealer) await command('select_dealer', {player_id:button.dataset.dealer});
-  else if (button.dataset.manage) {
-    selectedPlayer = button.dataset.manage;
-    $('#recovery-result').hidden = true;
-    $('#manage-error').textContent = '';
-    refreshManage(true);
-    $('#manage-dialog').showModal();
+};
+async function removePlayer(id) {
+  if (await confirm('Remove this player?', `${playerName(id)} will leave the table and cash out their remaining stack.`, 'REMOVE PLAYER')) {
+    await command('remove', {player_id:id, confirmed:true});
   }
-};
-function refreshManage(initial = false) {
-  const player = state.players.find(p => p.id === selectedPlayer);
-  if (!player) { $('#manage-dialog').close(); return; }
-  $('#manage-title').textContent = player.name;
-  $('#manage-info').textContent = `Stack ${n(player.stack)} · ${player.connected ? 'Connected' : 'Disconnected'}`;
-  $('#manage-between').hidden = !betweenHands();
-  if (initial) $('#manage-amount').value = player.stack;
-  $('#rebuy-player').hidden = !state.config.rebuys;
-  $('#sit-out-player').textContent = player.sitting_out ? 'SIT IN' : 'SIT OUT';
 }
-$('#manage-close').onclick = () => $('#manage-dialog').close();
-async function chipChange(rebuy) {
-  const amount = Number($('#manage-amount').value);
-  if (!$('#manage-amount').value || !Number.isSafeInteger(amount) || amount < (rebuy ? 1 : 0)) { $('#manage-error').textContent = 'Enter a valid integer chip amount.'; return; }
-  if (!await confirm(rebuy ? 'Add a rebuy?' : 'Correct this stack?', `${playerName(selectedPlayer)}: ${rebuy ? `add ${n(amount)} chips` : `set the stack to ${n(amount)}`}. This adjustment is recorded.`, 'CONFIRM CHIPS')) return;
-  const result = await command('stack', {player_id:selectedPlayer, amount, rebuy, confirmed:true});
-  if (result) $('#manage-dialog').close();
+function openStack(id) {
+  const player = state.players.find(p => p.id === id);
+  if (!player || !betweenHands()) return;
+  stackPlayer = id;
+  error();
+  $('#stack-title').textContent = `Set chips for ${player.name}`;
+  $('#stack-current').textContent = `Current total: ${n(player.stack)}`;
+  $('#stack-amount').value = player.stack;
+  $('#stack-dialog').showModal();
+  $('#stack-amount').select();
+  updateDisabled();
 }
-$('#correct-stack').onclick = () => chipChange(false);
-$('#rebuy-player').onclick = () => chipChange(true);
-$('#sit-out-player').onclick = async () => { const player = state.players.find(p => p.id === selectedPlayer); if (await command('sit_out', {player_id:player.id, value:!player.sitting_out})) $('#manage-dialog').close(); };
-$('#remove-player').onclick = async () => {
-  if (await confirm('Remove this player?', `${playerName(selectedPlayer)} will leave the table and cash out their remaining stack.`, 'REMOVE PLAYER')) {
-    if (await command('remove', {player_id:selectedPlayer, confirmed:true})) $('#manage-dialog').close();
+$('#stack-form').onsubmit = async event => {
+  event.preventDefault();
+  if ($('#stack-save').disabled) return;
+  const input = $('#stack-amount'), amount = Number(input.value);
+  if (!input.value || !input.validity.valid || !Number.isSafeInteger(amount)) {
+    $('#stack-error').textContent = 'Enter a whole chip amount from 0 to 9,999,999,999.';
+    $('#stack-error').hidden = false;
+    input.focus();
+    return;
   }
+  if (await command('stack', {player_id:stackPlayer, amount, confirmed:true})) $('#stack-dialog').close();
 };
-$('#recover-player').onclick = async () => {
-  if (!await confirm('Recover this seat?', 'Create a private one-time link for this player. Using it will sign out their previous browser.', 'ISSUE LINK')) return;
-  const result = await command('recover_player', {player_id:selectedPlayer, confirmed:true});
-  if (result?.recovery_url) { $('#recovery-result').hidden = false; $('#recovery-url').value = result.recovery_url; }
-  else if (result) $('#manage-error').textContent = 'The previous link’s response was lost. Issue a new recovery link.';
-};
+$('#stack-cancel').onclick = $('#stack-close').onclick = () => $('#stack-dialog').close();
+$('#stack-dialog').addEventListener('close', () => {
+  const button = $(`#seating-list [data-seat-action="stack"][data-id="${stackPlayer}"]`);
+  (button && !button.disabled ? button : $('#seating-title')).focus();
+  stackPlayer = null;
+});
+$$('#host-confirm, #stack-dialog').forEach(dialog => dialog.addEventListener('click', event => {
+  const dialog = event.currentTarget, rect = dialog.getBoundingClientRect();
+  if (event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) dialog.close();
+}));
 async function copy(text, button) {
   try { await navigator.clipboard.writeText(text); button.textContent = 'COPIED'; setTimeout(() => button.textContent = 'COPY', 1800); }
   catch { await confirm('Copy this link', text, 'DONE'); }
 }
-$('#copy-recovery').onclick = event => copy($('#recovery-url').value, event.currentTarget);
 $('#copy-url').onclick = event => copy(data.player_url, event.currentTarget);
 function openPanel(id) {
   error();
   if (id === 'settings-sidebar' && state) fillSettings();
   $$('.side-panel').forEach(panel => { if (panel.open) panel.close(); });
   $(`#${id}`).showModal();
+  if (id === 'settings-sidebar') $('#settings-sidebar').scrollTop = 0;
   $(`[aria-controls="${id}"]`).setAttribute('aria-expanded', 'true');
   updateDisabled();
 }

@@ -1167,12 +1167,6 @@ dialog::backdrop {
 .acting-row {
   background:#f1f6eb
 }
-.manage-player {
-  font-size:20px;
-  padding:0 7px;
-  border:0;
-  min-width:40px
-}
 .seat-arrows {
   display:flex;
   flex-direction:column;
@@ -1466,15 +1460,6 @@ dialog::backdrop {
   color:#3e5031
 }
 .host-dialog .dialog-actions button {
-  font-size:10px
-}
-.manage-buttons {
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:10px;
-  margin:15px 0 25px
-}
-.manage-buttons button {
   font-size:10px
 }
 .host-dialog .full-width {
@@ -1923,6 +1908,8 @@ dialog::backdrop {
   font-size:10px;
 }
 .side-panel .setup-panel form {
+  display:grid;
+  gap:24px;
   padding:0;
 }
 .side-panel .settings-grid {
@@ -1932,6 +1919,17 @@ dialog::backdrop {
 }
 .side-panel .settings-grid label:last-child {
   grid-column:auto;
+}
+.side-panel .settings-grid label,#buyin-settings>label {
+  display:grid;
+  gap:8px;
+}
+.side-panel .settings-grid input,#default-stack {
+  margin:0;
+  height:55px;
+  font-size:23px;
+  font-weight:500;
+  padding:12px 15px;
 }
 .side-panel label {
   font-size:10px;
@@ -1955,13 +1953,13 @@ dialog::backdrop {
   color:#859278;
   margin:14px 0 26px;
 }
-#buyin-settings>input {
-  margin:10px 0 22px;
-  font-size:23px;
+#buyin-settings {
+  display:grid;
+  gap:20px;
 }
 .side-panel .settings-toggles {
   gap:14px;
-  margin-bottom:28px;
+  margin:0;
 }
 .side-panel .settings-toggles label {
   font-size:12px;
@@ -1988,10 +1986,11 @@ dialog::backdrop {
   margin:18px 0;
 }
 .seating-list li {
-  display:flex;
+  display:grid;
+  grid-template-columns:auto minmax(0, 1fr) auto;
   align-items:center;
-  gap:12px;
-  padding:8px 0;
+  gap:8px;
+  padding:12px 0;
   border-bottom:1px solid #e8ebdf;
 }
 .seating-list strong {
@@ -2000,18 +1999,49 @@ dialog::backdrop {
   overflow-wrap:anywhere;
   font-size:14px;
   font-weight:600;
+  line-height:1.4;
 }
-.seating-arrows {
+.seat-controls {
   display:flex;
+  align-items:center;
   gap:4px;
 }
-.seating-arrows button {
-  min-width:44px;
-  padding:8px;
+.seat-controls button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 32px;
+  width:32px;
+  min-width:32px;
+  height:32px;
+  min-height:32px;
+  padding:0;
+  font-size:18px;
   border-color:#dce1d4;
+}
+.seat-controls-divider {
+  color:#a5ae9c;
+  margin:0 2px;
 }
 .seating-settings>.full-width {
   margin-bottom:10px;
+}
+#stack-dialog .dialog-heading {
+  align-items:flex-start;
+  gap:16px;
+}
+#stack-title {
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+#stack-dialog .icon-button {
+  flex-shrink:0;
+}
+#stack-form .dialog-actions {
+  margin-top:24px;
+}
+#stack-amount {
+  font-size:24px;
 }
 @media(max-width:850px) {
   .host-header {

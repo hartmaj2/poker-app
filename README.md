@@ -35,14 +35,13 @@ Run one server process per database on a trusted local network. Public internet 
 
 The **Dealer** button reopens dismissed instructions, including after folding or going all-in. Host controls provide fallback settlement.
 
-Use a seat's **···** menu for management. Rebuys, stack corrections, sitting out, and removal happen between hands. Blinds and seating can be changed in **Settings** during play; changes saved during a hand apply to the next hand. See [RULES.md](RULES.md) for precise conventions.
+Use **Settings → Manage seats** to set a player's chip total or remove them between hands, with confirmation. Blinds and seating can be changed in **Settings** during play; changes saved during a hand apply to the next hand. See [RULES.md](RULES.md) for precise conventions.
 
 **History** shows the latest 30 gameplay events, newest first; administrative actions remain recorded internally. The phone's card icon opens hand rankings.
 
 ## Recovery and reset
 
 - **Refresh or reconnect:** use the same browser and hostname to retain the seat. Betting stays disabled until connected.
-- **Lost session:** host → seat **··· → Issue recovery link**. Share privately; the link expires in ten minutes, works once, and replaces the previous session.
 - **Server restart:** use the same database, then choose **Resume saved game** on the host. A separately paused game remains paused.
 - **Mistake:** host **Pause** or **Undo**. Undo restores betting/dealing state within the unsettled hand; physical card exposure must be resolved at the table.
 - **End:** confirm **End game** to return unsettled contributions. **Settings → Create new game** replaces the table and invalidates player sessions.

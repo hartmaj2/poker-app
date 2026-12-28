@@ -410,7 +410,7 @@ def test_three_player_all_ins_side_pots_and_confirmation(table):
     expect(carol.locator("#stack-amount")).to_have_text("300")
 
 
-def test_host_controls_undo_management_and_folded_state(table):
+def test_host_controls_undo_and_folded_state(table):
     browser_name, players = table
     players.create()
     alice = players.join("Alice")
@@ -445,21 +445,11 @@ def test_host_controls_undo_management_and_folded_state(table):
     players.screenshot(alice, f"{browser_name}-folded.png")
     bob.get_by_role("button", name="FOLD", exact=True).click()
     expect(carol.locator("#player-status")).to_have_text("HAND COMPLETE")
-    players.host.get_by_role("button", name="Manage Bob", exact=True).click()
-    players.host.locator("#manage-amount").fill("100")
-    players.host.locator("#rebuy-player").click()
-    players.host.locator("#host-confirm-yes").click()
-    expect(bob.locator("#stack-amount")).to_have_text("1,095")
-    players.host.get_by_role("button", name="Manage Bob", exact=True).click()
-    players.host.locator("#sit-out-player").click()
-    expect(bob.locator("#player-status")).to_have_text("SITTING OUT")
-    players.screenshot(bob, f"{browser_name}-sitting-out.png")
     players.start_hand()
     expect(players.host.locator("#round-name")).to_have_text("PRE-FLOP")
-    assert not players.state()["state"]["players"][1]["in_hand"]
 
 
-def test_reconnection_refresh_and_session_recovery(table):
+def test_reconnection_and_refresh(table):
     browser_name, players = table
     players.create()
     alice = players.join("Alice")
@@ -477,18 +467,7 @@ def test_reconnection_refresh_and_session_recovery(table):
     alice.reload()
     expect(alice.locator("#player-name")).to_have_text("Alice")
     expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
-    # Recovery is initiated through real host controls and redeemed in a new context.
-    players.host.get_by_role("button", name="Manage Alice", exact=True).click()
-    players.host.locator("#recover-player").click()
-    players.host.locator("#host-confirm-yes").click()
-    expect(players.host.locator("#recovery-result")).to_be_visible()
-    link = players.host.locator("#recovery-url").input_value()
-    replacement = players.new_page({"width": 375, "height": 667})
-    replacement.goto(link)
-    expect(replacement.locator("#player-name")).to_have_text("Alice")
-    expect(replacement.locator("#player-status")).to_have_text("YOUR TURN")
-    expect(alice.locator("#join-screen")).to_be_visible(timeout=15000)
-    replacement.get_by_role("button", name="CALL 5", exact=True).click()
+    alice.get_by_role("button", name="CALL 5", exact=True).click()
     expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
 
 
@@ -519,6 +498,168 @@ def test_lobby_end_reset_and_draft_buyin_preservation(table):
     assert players.state()["state"]["chip_supply"] == 0
 
 
+def assert_settings_spacing(host):
+    assert host.locator("#settings-sidebar .side-panel-header").bounding_box()["y"] >= 20
+    layout = host.locator("#setup-form").evaluate("""form => ({
+        boxes: [...form.children].filter(el => !el.hidden && el.getBoundingClientRect().height)
+            .map(el => el.getBoundingClientRect().toJSON()),
+        width: form.closest('dialog').clientWidth,
+        scroll: form.closest('dialog').scrollWidth
+    })""")
+    assert layout["scroll"] <= layout["width"]
+    assert all(
+        lower["top"] - upper["bottom"] >= 20
+        for upper, lower in zip(layout["boxes"], layout["boxes"][1:])
+    )
+
+
+@pytest.mark.parametrize("viewport", VIEWPORTS, ids=lambda size: f"{size[0]}x{size[1]}")
+def test_settings_set_chips_and_spacing(table, viewport):
+    browser_name, players = table
+    players.create()
+    name = "Alexandria-Montgomery"
+    alice = players.join(name)
+    players.join("Bob")
+    host = players.host
+    host.set_viewport_size({"width": viewport[0], "height": viewport[1]})
+    host.locator("#settings-toggle").click()
+    assert_settings_spacing(host)
+    expect(host.locator('[data-seat-action="recover"], #recovery-result')).to_have_count(0)
+    first = host.locator("#seating-list li").first
+    first.scroll_into_view_if_needed()
+    layout = first.evaluate("""row => ({
+        name: row.querySelector('strong').getBoundingClientRect().toJSON(),
+        controls: row.querySelector('.seat-controls').getBoundingClientRect().toJSON()
+    })""")
+    assert (
+        abs(
+            layout["name"]["y"]
+            + layout["name"]["height"] / 2
+            - layout["controls"]["y"]
+            - layout["controls"]["height"] / 2
+        )
+        <= 1
+    )
+    assert layout["name"]["right"] < layout["controls"]["left"]
+    assert layout["controls"]["right"] <= viewport[0]
+    players.screenshot(
+        host, f"{browser_name}-{viewport[0]}x{viewport[1]}-settings.png", full_page=False
+    )
+    edit = host.get_by_role("button", name=f"Set chips for {name}", exact=True)
+    before = players.state()
+    edit.click()
+    expect(host.locator("#stack-title")).to_have_text(f"Set chips for {name}")
+    expect(host.locator("#stack-amount")).to_have_value("1000")
+    expect(host.locator("#stack-amount")).to_be_focused()
+    host.locator("#stack-amount").fill("750")
+    host.locator("#stack-cancel").click()
+    expect(edit).to_be_focused()
+    assert players.state() == before
+    for dismissal in ["escape", "outside", "close"]:
+        edit.click()
+        if dismissal == "escape":
+            host.keyboard.press("Escape")
+        elif dismissal == "outside":
+            host.locator("#stack-dialog").click(position={"x": -5, "y": -5}, force=True)
+        else:
+            host.locator("#stack-close").click()
+        expect(host.locator("#stack-dialog")).to_be_hidden()
+        expect(edit).to_be_focused()
+        assert players.state() == before
+    edit.click()
+    for invalid in ["", "-1", "1.5", "10000000000"]:
+        host.locator("#stack-amount").fill(invalid)
+        host.locator("#stack-save").click()
+        expect(host.locator("#stack-error")).to_be_visible()
+        assert players.state() == before
+    for amount in [750, 0, 9_999_999_999, 750]:
+        host.locator("#stack-amount").fill(str(amount))
+        players.screenshot(
+            host, f"{browser_name}-{viewport[0]}x{viewport[1]}-set-chips.png", full_page=False
+        )
+        host.locator("#stack-save").click()
+        expect(host.locator("#stack-dialog")).to_be_hidden()
+        expect(edit).to_be_focused()
+        expect(alice.locator("#stack-amount")).to_have_text(f"{amount:,}")
+        state = players.state()["state"]
+        assert state["chip_supply"] == amount + 1000
+        assert state["players"][1]["stack"] == 1000
+        edit.click()
+    host.locator("#stack-close").click()
+    host.get_by_role("button", name="Close settings sidebar").click()
+    players.start()
+    host.locator("#settings-toggle").click()
+    expect(edit).to_be_disabled()
+    assert_settings_spacing(host)
+    players.screenshot(
+        host, f"{browser_name}-{viewport[0]}x{viewport[1]}-settings-blinds.png", full_page=False
+    )
+
+
+@pytest.mark.parametrize("viewport", [(320, 568), (844, 390), (1440, 900)])
+def test_settings_seat_removal_requires_confirmation(table, viewport):
+    browser_name, players = table
+    players.create()
+    alice = players.join("Alice")
+    bob = players.join("Bob")
+    host = players.host
+    host.set_viewport_size({"width": viewport[0], "height": viewport[1]})
+    expect(host.locator("#manage-dialog, [data-manage]")).to_have_count(0)
+    host.locator("#settings-toggle").click()
+    expect(host.get_by_role("heading", name="Manage seats")).to_be_visible()
+    expect(host.locator("#blind-effective, #seating-current, #seating-effective")).to_have_count(0)
+    controls = host.locator("#seating-list li").first.locator(".seat-controls")
+    expect(controls.locator("button")).to_have_count(4)
+    expect(controls.locator("button").nth(0)).to_have_text("↑")
+    expect(controls.locator("button").nth(1)).to_have_text("↓")
+    expect(controls.locator(".seat-controls-divider")).to_have_text("|")
+    expect(controls.locator("button").nth(2)).to_have_accessible_name("Remove Alice")
+    expect(controls.locator("button").nth(3)).to_have_accessible_name("Set chips for Alice")
+    controls.scroll_into_view_if_needed()
+    boxes = controls.locator("button").evaluate_all(
+        "buttons => buttons.map(button => button.getBoundingClientRect().toJSON())"
+    )
+    assert all(box["width"] == box["height"] == 32 for box in boxes)
+    assert all(box["y"] == boxes[0]["y"] for box in boxes)
+    assert all(left["right"] < right["x"] for left, right in zip(boxes, boxes[1:]))
+    assert boxes[-1]["right"] <= viewport[0]
+    players.screenshot(host, f"{browser_name}-{viewport[0]}-seat-controls.png", full_page=False)
+    remove = host.get_by_role("button", name="Remove Alice", exact=True)
+    before = players.state()
+    remove.click()
+    expect(host.locator("#host-confirm")).to_be_visible()
+    expect(host.locator("#host-confirm-text")).to_contain_text("Alice")
+    expect(host.locator("#host-confirm-cancel")).to_be_focused()
+    players.screenshot(
+        host, f"{browser_name}-{viewport[0]}-host-remove-confirm.png", full_page=False
+    )
+    host.locator("#host-confirm-cancel").click()
+    expect(remove).to_be_focused()
+    assert players.state() == before
+    remove.click()
+    host.keyboard.press("Escape")
+    expect(host.locator("#host-confirm")).to_be_hidden()
+    assert players.state() == before
+    remove.click()
+    host.locator("#host-confirm").click(position={"x": -10, "y": -10}, force=True)
+    expect(host.locator("#host-confirm")).to_be_hidden()
+    assert players.state() == before
+    host.locator("#seating-list").get_by_role(
+        "button", name="Move Bob counterclockwise", exact=True
+    ).click()
+    remove.click()
+    host.locator("#host-confirm-yes").click()
+    expect(host.locator("#seating-list strong")).to_have_text(["Bob"])
+    expect(host.locator("#seating-title")).to_be_focused()
+    expect(host.locator("#players-list .seat-person strong")).to_have_text(["Bob"])
+    after = players.state()["state"]
+    assert after["chip_supply"] == 1000
+    assert [player["name"] for player in after["players"]] == ["Bob"]
+    expect(alice.locator("#join-screen")).to_be_visible()
+    expect(bob.locator("#stack-amount")).to_have_text("1,000")
+    players.screenshot(host, f"{browser_name}-{viewport[0]}-host-manage-seats.png", full_page=False)
+
+
 def test_minimal_host_has_full_width_seats_and_collapsible_panels(table):
     browser_name, players = table
     players.create()
@@ -543,8 +684,10 @@ def test_minimal_host_has_full_width_seats_and_collapsible_panels(table):
     assert sizes["name"] >= 24 and sizes["stack"] >= 30 and sizes["committed"] >= 28
     expect(players.host.locator(".table-bet")).to_have_count(0)
     expect(players.host.locator(".player-table thead th")).to_have_text(
-        ["SEAT / PLAYER", "STACK", "COMMITTED", "STATUS", "Manage"]
+        ["SEAT / PLAYER", "STACK", "COMMITTED", "STATUS"]
     )
+    expect(players.host.locator(".manage-player")).to_have_count(0)
+    expect(players.host.locator("[data-manage]")).to_have_count(0)
     committed_color = (
         players.pages[0].locator("#committed-amount").evaluate("el => getComputedStyle(el).color")
     )
@@ -793,6 +936,8 @@ def test_host_schedules_seating_in_settings_and_next_dealer_uses_it(table):
     seating = host.locator("#seating-list")
     expect(seating.locator("strong")).to_have_text(["Alice", "Bob", "Carol"])
     expect(host.locator("#save-seating")).to_be_disabled()
+    expect(host.get_by_role("button", name="Remove Alice", exact=True)).to_be_disabled()
+    expect(host.get_by_role("button", name="Set chips for Alice", exact=True)).to_be_disabled()
     expect(
         seating.get_by_role("button", name="Move Alice counterclockwise", exact=True)
     ).to_be_disabled()

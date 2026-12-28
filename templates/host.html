@@ -52,7 +52,7 @@
         <div class="section-heading"><h2>Seats <span id="player-count" class="count-badge">0 / 10</span></h2><span class="section-index">CLOCKWISE ↻</span></div>
         <div class="player-table-wrap">
           <table class="player-table">
-            <thead><tr><th>SEAT / PLAYER</th><th>STACK</th><th>COMMITTED</th><th>STATUS</th><th><span class="sr-only">Manage</span></th></tr></thead>
+            <thead><tr><th>SEAT / PLAYER</th><th>STACK</th><th>COMMITTED</th><th>STATUS</th></tr></thead>
             <tbody id="players-list"></tbody>
           </table>
         </div>
@@ -90,9 +90,8 @@
           <label>SMALL BLIND<input id="small-blind" type="number" inputmode="numeric" min="1" max="9999999999" value="5" required></label>
           <label>BIG BLIND<input id="big-blind" type="number" inputmode="numeric" min="1" max="9999999999" value="10" required></label>
         </div>
-        <p id="blind-effective" class="settings-hint"></p>
         <div id="buyin-settings">
-          <label for="default-stack">STARTING STACK</label><input id="default-stack" type="number" inputmode="numeric" min="1" max="9999999999" value="1000" required>
+          <label for="default-stack">STARTING STACK<input id="default-stack" type="number" inputmode="numeric" min="1" max="9999999999" value="1000" required></label>
           <div class="settings-toggles">
             <label><input id="individual-stacks" type="checkbox" checked> Individual starting stacks</label>
             <label><input id="allow-rebuys" type="checkbox" checked> Allow rebuys</label>
@@ -103,18 +102,25 @@
       </form>
     </section>
     <section id="seating-settings" class="seating-settings" hidden aria-labelledby="seating-title">
-      <h3 id="seating-title">Seating order</h3>
-      <p id="seating-current" class="settings-hint"></p>
+      <h3 id="seating-title" tabindex="-1">Manage seats</h3>
       <p id="seating-scheduled" class="settings-hint" role="status" hidden></p>
-      <p id="seating-effective" class="settings-hint"></p>
       <ol id="seating-list" class="seating-list" aria-label="Clockwise seating order"></ol>
       <button id="reset-seating" type="button" class="full-width">USE CURRENT ORDER</button>
       <button id="save-seating" type="button" class="positive full-width">SAVE SEATING</button>
       <p id="seating-error" class="form-message" role="alert" hidden></p>
     </section>
   </dialog>
-  <dialog id="host-confirm" class="host-dialog"><h2 id="host-confirm-title"></h2><p id="host-confirm-text"></p><div class="dialog-actions"><button id="host-confirm-cancel">CANCEL</button><button id="host-confirm-yes" class="positive">CONFIRM</button></div></dialog>
-  <dialog id="manage-dialog" class="host-dialog"><div class="dialog-heading"><h2 id="manage-title"></h2><button id="manage-close" class="icon-button" aria-label="Close player management">×</button></div><p id="manage-info"></p><div id="manage-between"><label for="manage-amount">CHIP AMOUNT</label><input id="manage-amount" type="number" min="0" max="9999999999" step="1" inputmode="numeric"><div class="manage-buttons"><button id="correct-stack">SET STACK</button><button id="rebuy-player">ADD REBUY</button><button id="sit-out-player">SIT OUT</button><button id="remove-player" class="quiet-danger">REMOVE PLAYER</button></div></div><button id="recover-player" class="full-width">ISSUE RECOVERY LINK</button><p id="manage-error" class="form-message" role="alert"></p><div id="recovery-result" hidden><label for="recovery-url">ONE-TIME LINK · EXPIRES IN 10 MINUTES</label><input id="recovery-url" readonly><button id="copy-recovery">COPY RECOVERY LINK</button><p>Give this privately to the seated player. Opening it replaces their previous browser session.</p></div></dialog>
+  <dialog id="stack-dialog" class="host-dialog" aria-labelledby="stack-title">
+    <div class="dialog-heading"><h2 id="stack-title">Set chips</h2><button id="stack-close" class="icon-button" aria-label="Close set chips">×</button></div>
+    <p id="stack-current"></p>
+    <form id="stack-form" novalidate>
+      <label for="stack-amount">NEW CHIP TOTAL</label>
+      <input id="stack-amount" type="number" min="0" max="9999999999" step="1" inputmode="numeric" required autofocus aria-describedby="stack-error">
+      <p id="stack-error" class="form-message" role="alert" hidden></p>
+      <div class="dialog-actions"><button id="stack-cancel" type="button">CANCEL</button><button id="stack-save" class="positive" type="submit">SET CHIPS</button></div>
+    </form>
+  </dialog>
+  <dialog id="host-confirm" class="host-dialog" aria-labelledby="host-confirm-title" aria-describedby="host-confirm-text"><h2 id="host-confirm-title"></h2><p id="host-confirm-text"></p><div class="dialog-actions"><button id="host-confirm-cancel" autofocus>CANCEL</button><button id="host-confirm-yes" class="positive">CONFIRM</button></div></dialog>
   <dialog id="payout-dialog" class="host-dialog"><h2>Payout preview</h2><p>Odd chips go clockwise, starting left of the dealer.</p><div id="payout-preview"></div><div class="dialog-actions"><button id="payout-cancel">BACK</button><button id="payout-confirm" class="positive">CONFIRM PAYOUTS</button></div></dialog>
 </body>
 </html>
