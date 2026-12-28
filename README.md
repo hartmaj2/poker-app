@@ -29,11 +29,11 @@ Run one server process per database on a trusted local network. Public internet 
 
 1. Open **Settings** to create a game with blinds and starting stacks.
 2. Join from phones with unique nicknames. Arrange seats clockwise on the host and select the initial dealer with **D**.
-3. Start the hand from the dealer's phone or host. Follow physical dealing instructions and confirm **Cards dealt** before betting.
+3. Start the hand from the dealer's phone. Follow physical dealing instructions and confirm **Cards dealt** before betting.
 4. Act on phones. Bet/raise amounts mean the **total wager on this street**. All-in requires confirmation.
 5. At showdown, the dealer selects winners per pot, reviews payouts, and confirms. The incoming dealer explicitly starts the next hand.
 
-The **Dealer** button reopens dismissed instructions, including after folding or going all-in. Host controls provide fallback dealing and settlement.
+The **Dealer** button reopens dismissed instructions, including after folding or going all-in. Host controls provide fallback settlement.
 
 Use a seat's **···** menu for management. Rebuys, stack corrections, sitting out, and removal happen between hands. Blinds and seating can be changed in **Settings** during play; changes saved during a hand apply to the next hand. See [RULES.md](RULES.md) for precise conventions.
 

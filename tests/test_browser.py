@@ -93,10 +93,23 @@ class Players:
         return page
 
     def start(self):
-        self.host.locator("#start-hand").click()
-        expect(self.host.locator("#round-name")).to_have_text("PRE-FLOP")
+        self.start_hand()
         self.confirm_deal()
         expect(self.pages[0].locator("#player-status")).to_have_text("YOUR TURN")
+
+    def start_hand(self) -> None:
+        expect(self.host.locator("#hand-flow, #start-hand, #confirm-deal")).to_have_count(0)
+        dealer = next(
+            page
+            for page in self.pages
+            if (
+                page.request.get(self.url + "/api/state").json()["player"].get("dealer_task") or {}
+            ).get("kind")
+            == "start"
+        )
+        expect(dealer.locator("#dealer-title")).to_have_text("Ready to deal?")
+        dealer.locator("#dealer-confirm").click()
+        expect(self.host.locator("#round-name")).to_have_text("PRE-FLOP")
 
     def dealer_page(self):
         state = self.state()["state"]
@@ -106,7 +119,7 @@ class Players:
         )
 
     def confirm_deal(self):
-        expect(self.host.locator("#confirm-deal")).to_be_visible()
+        expect(self.host.locator("#hand-flow, #start-hand, #confirm-deal")).to_have_count(0)
         current = self.state()["state"]
         stage = current["cards_pending"]
         assert stage
@@ -266,7 +279,7 @@ def test_complete_hand_join_to_split_payout(table):
     expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
     bob.get_by_role("button", name="CHECK", exact=True).click()
     expect(players.host.locator("#round-name")).to_have_text("FLOP")
-    expect(players.host.locator("#flow-description")).to_contain_text("deal the flop face up.")
+    expect(alice.locator("#dealer-detail")).to_have_text("Burn 1 card, then deal the flop face up.")
     expect(players.host.locator("#advance-round")).to_have_count(0)
     players.screenshot(players.host, f"{browser_name}-host-dealing.png")
     for phase in ["FLOP", "TURN", "RIVER"]:
@@ -310,6 +323,13 @@ def test_complete_hand_join_to_split_payout(table):
     expect(players.host.locator(".committed-value")).to_have_text(["0", "0"])
     expect(alice.locator("#player-status")).to_have_text("HAND COMPLETE")
     assert sum(p["stack"] for p in players.state()["state"]["players"]) == 2000
+    expect(players.host.locator("#hand-flow, #start-hand, #confirm-deal")).to_have_count(0)
+    for width, height in [(1440, 900), (320, 568), (844, 390)]:
+        players.host.set_viewport_size({"width": width, "height": height})
+        metrics = players.host.locator("#game-metrics").bounding_box()
+        seats = players.host.locator("#players-panel").bounding_box()
+        assert 0 <= seats["y"] - metrics["y"] - metrics["height"] <= 16
+        players.screenshot(players.host, f"{browser_name}-{width}x{height}-host-complete.png")
     expect(bob.locator("#dealer-title")).to_have_text("Ready to deal?")
     bob.locator("#dealer-confirm").click()
     players.confirm_deal()
@@ -405,6 +425,8 @@ def test_host_controls_undo_management_and_folded_state(table):
     players.start()
     players.host.locator("#pause-button").click()
     expect(alice.locator("#player-status")).to_have_text("GAME PAUSED")
+    expect(players.host.locator("#round-name")).to_have_text("PAUSED")
+    expect(players.host.locator("#hand-flow, #start-hand, #confirm-deal")).to_have_count(0)
     expect(alice.locator("#player-actions button")).to_have_count(0)
     players.host.locator("#pause-button").click()
     expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
@@ -432,7 +454,7 @@ def test_host_controls_undo_management_and_folded_state(table):
     players.host.locator("#sit-out-player").click()
     expect(bob.locator("#player-status")).to_have_text("SITTING OUT")
     players.screenshot(bob, f"{browser_name}-sitting-out.png")
-    players.host.locator("#start-hand").click()
+    players.start_hand()
     expect(players.host.locator("#round-name")).to_have_text("PRE-FLOP")
     assert not players.state()["state"]["players"][1]["in_hand"]
 
@@ -502,7 +524,7 @@ def test_minimal_host_has_full_width_seats_and_collapsible_panels(table):
     players.create()
     for name in ["Alice", "Bob", "Carol", "Drew", "Eli", "Frank"]:
         players.join(name)
-    players.host.locator("#start-hand").click()
+    players.start_hand()
     expect(players.host.locator("#round-name")).to_have_text("PRE-FLOP")
     expect(players.host.locator("#join-sidebar")).to_be_hidden()
     expect(players.host.locator("#history-sidebar")).to_be_hidden()
@@ -748,7 +770,7 @@ def test_host_changes_blinds_for_next_hand_without_changing_live_actions(table):
     players.host.locator("#pot-winners input").nth(0).check()
     players.host.locator("#preview-payout").click()
     players.host.locator("#payout-confirm").click()
-    players.host.locator("#start-hand").click()
+    players.start_hand()
     players.confirm_deal()
     expect(bob.get_by_role("button", name="CALL 10", exact=True)).to_be_visible()
     expect(players.host.locator("#current-bet")).to_have_text("20")

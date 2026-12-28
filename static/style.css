@@ -1294,38 +1294,6 @@ dialog::backdrop {
   font-size:26px;
   color:#84957c
 }
-.hand-flow {
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:20px;
-  border:1px solid #d3ddc8;
-  background:#eaf0e2;
-  border-radius:8px;
-  padding:22px 25px
-}
-.hand-flow .eyebrow {
-  font-size:8px;
-  color:#8c9b7f
-}
-.hand-flow h2 {
-  font-size:21px;
-  letter-spacing:-.035em;
-  font-weight:500;
-  margin:8px 0
-}
-.hand-flow p {
-  font-size:10px;
-  line-height:1.7;
-  color:#8b9980;
-  max-width:380px
-}
-.flow-actions {
-  flex-shrink:0
-}
-.flow-actions button {
-  font-size:9px
-}
 .history-list {
   list-style:none;
   padding:0 25px 22px;
@@ -1587,12 +1555,6 @@ dialog::backdrop {
   .pot-metric>strong {
     font-size:50px
   }
-  .hand-flow {
-    padding:20px
-  }
-  .hand-flow h2 {
-    font-size:18px
-  }
   .settings-bottom {
     align-items:flex-end;
     gap:8px
@@ -1734,13 +1696,6 @@ dialog::backdrop {
   .round-metrics .hand-metric {
     display:none
   }
-  .hand-flow {
-    flex-direction:column;
-    align-items:flex-start
-  }
-  .flow-actions,.flow-actions button {
-    width:100%
-  }
   .player-table {
     min-width:590px
   }
@@ -1824,37 +1779,6 @@ dialog::backdrop {
   font-size:30px;
   font-weight:500;
   letter-spacing:-.04em;
-}
-.hand-flow {
-  background:transparent;
-  border:0;
-  border-radius:0;
-  padding:4px 0;
-  gap:24px;
-  min-height:62px;
-}
-.flow-state {
-  display:grid;
-  grid-template-columns:auto 1fr;
-  column-gap:18px;
-  align-items:center;
-}
-.hand-flow .eyebrow {
-  font-size:10px;
-  grid-column:1;
-  grid-row:1;
-}
-.hand-flow h2 {
-  grid-column:2;
-  font-size:26px;
-  margin:0;
-  line-height:1.25;
-}
-.hand-flow p {
-  grid-column:2;
-  font-size:12px;
-  color:#7c8873;
-  max-width:none;
 }
 .players-panel .section-heading {
   padding:14px 24px;
@@ -2100,12 +2024,6 @@ dialog::backdrop {
     flex-wrap:wrap;
     gap:10px;
   }
-  .flow-state {
-    column-gap:12px;
-  }
-  .hand-flow h2 {
-    font-size:23px;
-  }
 }
 @media(max-width:500px) {
   .host-header {
@@ -2133,24 +2051,6 @@ dialog::backdrop {
     font-size:7px;
     padding:6px;
     margin-left:auto;
-  }
-  .hand-flow {
-    flex-direction:row;
-    align-items:center;
-    gap:12px;
-  }
-  .hand-flow .flow-actions,.hand-flow .flow-actions button {
-    width:auto;
-  }
-  .hand-flow .flow-actions button {
-    padding:10px;
-    font-size:8px;
-  }
-  .flow-state {
-    display:block;
-  }
-  .hand-flow h2 {
-    margin:5px 0;
   }
 }
 

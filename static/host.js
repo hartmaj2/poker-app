@@ -107,7 +107,6 @@ function render(next) {
     const dealerButton = lobby ? `<button class="dealer-select ${state.dealer === p.id ? 'selected' : ''}" data-dealer="${p.id}" title="Choose initial dealer" aria-label="Choose ${esc(p.name)} as dealer">D</button>` : '';
     return `<tr class="${active ? 'acting-row' : ''}"><td><div class="seat-cell"><span class="seat-number">${String(index + 1).padStart(2,'0')}</span>${order}<div class="seat-person"><strong>${esc(p.name)}</strong><span class="presence ${p.connected ? 'online' : ''}"><span class="live-dot"></span>${p.connected ? 'Connected' : 'Disconnected'}</span></div><span class="badges">${lobby ? dealerButton : badges(p)}</span></div></td><td class="table-stack">${n(p.stack)}</td><td class="table-contribution"><span class="committed-value">${n(p.contribution)}</span></td><td><span class="status-pill ${active ? 'active' : ''}">${status}</span></td><td><button class="manage-player" data-manage="${p.id}" aria-label="Manage ${esc(p.name)}">···</button></td></tr>`;
   }).join('');
-  renderFlow();
   const history = created ? state.history.filter(line => !administrativeHistory.some(pattern => pattern.test(line))).slice(-30).reverse() : [];
   $('#history-empty').hidden = history.length > 0;
   $('#history-list').innerHTML = history.map((line, i) => `<li><span class="activity-dot ${i === 0 ? 'latest' : ''}"></span><span>${esc(line)}</span></li>`).join('');
@@ -119,28 +118,6 @@ function render(next) {
   if (preview && preview.revision !== next.revision) { $('#payout-dialog').close(); preview = null; }
   if (selectedPlayer && $('#manage-dialog').open) refreshManage();
   updateDisabled();
-}
-
-function renderFlow() {
-  const flow = $('#hand-flow'), active = state.players.filter(p => !p.sitting_out && p.stack > 0);
-  flow.hidden = !data.created || data.recovery_required || state.phase === 'ended' || (state.phase === 'showdown' && !state.cards_pending) || (!betweenHands() && !state.paused && !state.cards_pending);
-  $('#flow-actions').innerHTML = '';
-  $('#flow-label').textContent = 'NEXT UP';
-  if (betweenHands()) {
-    $('#flow-title').textContent = state.phase === 'lobby' ? 'Ready to play' : 'Hand complete';
-    $('#flow-description').textContent = active.length < 2 ? 'At least two players with chips are needed.' : state.phase === 'complete' ? state.summary.join(' · ') : 'Set the seating order, then start the game.';
-    $('#flow-actions').innerHTML = `<button class="positive" id="start-hand" data-unavailable="${active.length < 2}">${state.phase === 'lobby' ? 'START GAME' : 'START NEXT HAND'} ↗</button>`;
-    $('#start-hand').onclick = () => command('start_hand');
-  } else if (state.paused) {
-    $('#flow-title').textContent = 'Paused';
-    $('#flow-description').textContent = 'Resume when everyone is ready.';
-  } else if (state.cards_pending) {
-    $('#flow-label').textContent = 'DEALER';
-    $('#flow-title').textContent = state.dealer_task?.title || 'Confirm the deal';
-    $('#flow-description').textContent = `${playerName(state.dealer)} · ${state.dealer_task?.detail || ''}`;
-    $('#flow-actions').innerHTML = '<button class="positive" id="confirm-deal">CARDS DEALT</button>';
-    $('#confirm-deal').onclick = () => command('confirm_deal');
-  }
 }
 
 function renderWinners() {
