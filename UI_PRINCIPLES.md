@@ -20,7 +20,7 @@
 - Show only the player's information, except data needed for dealer settlement and payout summaries.
 - Dealer instructions show one task at a time and can be dismissed and reopened.
 - Host: light background, prominent total pot and readable seats; highlight the acting seat.
-- Host seats show Stack and Committed; Committed uses plain black text.
+- Host seats show dark Stack, blue Bet, and amber Committed, using darker colors for the light background.
 - Join QR, History, and Settings use closed-by-default sidebars that preserve the main layout width.
 - Dismissible overlays support close controls, Escape, outside click, and focus restoration.
 

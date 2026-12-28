@@ -720,6 +720,8 @@ dialog::backdrop {
   --muted:#7c8576;
   --white:#fff;
   --red:#a8493e;
+  --bet:#236493;
+  --committed:#966015;
   background:#f3f4ef;
   color:#242b24
 }
@@ -821,6 +823,7 @@ dialog::backdrop {
 .host-top-actions {
   display:flex;
   gap:8px;
+  margin-left:auto;
   flex-shrink:0
 }
 .host-top-actions button {
@@ -1147,8 +1150,11 @@ dialog::backdrop {
 .table-stack {
   font-weight:650
 }
+.table-bet {
+  color:var(--bet)
+}
 .table-contribution {
-  color:#000
+  color:var(--committed)
 }
 .status-pill {
   font-size:7px;
@@ -1811,7 +1817,7 @@ dialog::backdrop {
   font-weight:600;
   letter-spacing:-.04em;
 }
-.player-table .table-contribution {
+.player-table .table-bet,.player-table .table-contribution {
   font-size:30px;
   font-weight:600;
   letter-spacing:-.04em;

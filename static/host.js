@@ -73,7 +73,8 @@ function render(next) {
   if (!initializedSettings) { fillSettings(); initializedSettings = true; }
   const stakes = `${n(state.config.small_blind)} / ${n(state.config.big_blind)}`;
   const nextBlinds = state.pending_blinds ? `${n(state.pending_blinds.small_blind)} / ${n(state.pending_blinds.big_blind)}` : null;
-  $('#host-subtitle').textContent = !created ? 'Create a game to get started.' : ended ? 'Game ended · Final stacks' : `${stakes} blinds · ${state.players.length} players${nextBlinds ? ` · Next hand: ${nextBlinds}` : ''}`;
+  $('#host-subtitle').hidden = created && !ended;
+  $('#host-subtitle').textContent = !created ? 'Create a game to get started.' : ended ? 'Game ended · Final stacks' : '';
   $('#empty-table').hidden = created;
   $('#resume-banner').hidden = !next.recovery_required;
   $('#buyin-settings').hidden = created && !lobby && !ended;
@@ -103,7 +104,7 @@ function render(next) {
     const status = p.sitting_out ? 'SITTING OUT' : !p.in_hand && !lobby && !complete && !ended ? 'NEXT HAND' : p.folded && !complete && !ended ? 'FOLDED' : p.all_in ? 'ALL-IN' : active ? state.paused ? 'PAUSED' : 'TO ACT' : p.stack === 0 ? 'NO CHIPS' : 'READY';
     const order = betweenHands() ? `<div class="seat-arrows"><button data-move="-1" data-id="${p.id}" aria-label="Move ${esc(p.name)} counterclockwise" ${index === 0 ? 'data-unavailable="true"' : ''}>↑</button><button data-move="1" data-id="${p.id}" aria-label="Move ${esc(p.name)} clockwise" ${index === state.players.length - 1 ? 'data-unavailable="true"' : ''}>↓</button></div>` : '';
     const dealerButton = lobby ? `<button class="dealer-select ${state.dealer === p.id ? 'selected' : ''}" data-dealer="${p.id}" title="Choose initial dealer" aria-label="Choose ${esc(p.name)} as dealer">D</button>` : '';
-    return `<tr class="${active ? 'acting-row' : ''}"><td><div class="seat-cell"><span class="seat-number">${String(index + 1).padStart(2,'0')}</span>${order}<div class="seat-person"><strong>${esc(p.name)}</strong><span class="presence ${p.connected ? 'online' : ''}"><span class="live-dot"></span>${p.connected ? 'Connected' : 'Disconnected'}</span></div><span class="badges">${lobby ? dealerButton : badges(p)}</span></div></td><td class="table-stack">${n(p.stack)}</td><td class="table-contribution"><span class="committed-value">${n(p.contribution)}</span></td><td><span class="status-pill ${active ? 'active' : ''}">${status}</span></td></tr>`;
+    return `<tr class="${active ? 'acting-row' : ''}"><td><div class="seat-cell"><span class="seat-number">${String(index + 1).padStart(2,'0')}</span>${order}<div class="seat-person"><strong>${esc(p.name)}</strong><span class="presence ${p.connected ? 'online' : ''}"><span class="live-dot"></span>${p.connected ? 'Connected' : 'Disconnected'}</span></div><span class="badges">${lobby ? dealerButton : badges(p)}</span></div></td><td class="table-stack">${n(p.stack)}</td><td class="table-bet">${n(p.bet)}</td><td class="table-contribution"><span class="committed-value">${n(p.contribution)}</span></td><td><span class="status-pill ${active ? 'active' : ''}">${status}</span></td></tr>`;
   }).join('');
   const history = created ? state.history.filter(line => !administrativeHistory.some(pattern => pattern.test(line))).slice(-30).reverse() : [];
   $('#history-empty').hidden = history.length > 0;

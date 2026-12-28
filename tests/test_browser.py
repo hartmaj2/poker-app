@@ -263,9 +263,16 @@ def test_responsive_scoreboard_and_overlay(table, viewport):
     expect(bob.locator("#committed-amount")).to_have_text("9,999,999,999")
     expect(bob.locator("#bet-amount")).to_have_text("9,999,999,999")
     expect(bob.locator("#committed-summary")).to_have_text("Committed: 9,999,999,999")
+    expect(players.host.locator(".table-bet")).to_have_text(["30", "9,999,999,999"])
+    expect(players.host.locator(".committed-value")).to_have_text(["30", "9,999,999,999"])
     assert_fits(bob)
     assert_fits(alice)
     players.screenshot(bob, f"{browser_name}-{viewport[0]}x{viewport[1]}-committed.png")
+    if viewport == (1440, 900):
+        assert players.host.locator(".player-table-wrap").evaluate(
+            "el => el.scrollWidth <= el.clientWidth"
+        )
+        players.screenshot(players.host, f"{browser_name}-host-large-amounts.png")
 
 
 def test_complete_hand_join_to_split_payout(table):
@@ -288,6 +295,10 @@ def test_complete_hand_join_to_split_payout(table):
         expect(bob.locator("#player-status")).to_have_text("YOUR TURN")
         expect(bob.locator("#bet-amount")).to_have_text("0")
         expect(bob.locator("#committed-amount")).to_have_text("10" if phase == "FLOP" else "30")
+        expect(players.host.locator(".table-bet")).to_have_text(["0", "0"])
+        expect(players.host.locator(".committed-value")).to_have_text(
+            ["10", "10"] if phase == "FLOP" else ["30", "30"]
+        )
         if phase == "FLOP":
             bob.get_by_role("button", name="BET", exact=True).click()
             bob.locator('#keypad [data-key="2"]').click()
@@ -297,6 +308,7 @@ def test_complete_hand_join_to_split_payout(table):
             expect(bob.locator("#committed-amount")).to_have_text("30")
             expect(bob.locator("#committed-summary")).to_have_text("Committed: 30")
             expect(players.host.locator(".committed-value")).to_have_text(["10", "30"])
+            expect(players.host.locator(".table-bet")).to_have_text(["0", "20"])
             alice.get_by_role("button", name="CALL 20", exact=True).click()
         else:
             bob.get_by_role("button", name="CHECK", exact=True).click()
@@ -321,6 +333,7 @@ def test_complete_hand_join_to_split_payout(table):
     expect(alice.locator("#committed-amount")).to_have_text("0")
     expect(bob.locator("#committed-amount")).to_have_text("0")
     expect(players.host.locator(".committed-value")).to_have_text(["0", "0"])
+    expect(players.host.locator(".table-bet")).to_have_text(["0", "0"])
     expect(alice.locator("#player-status")).to_have_text("HAND COMPLETE")
     assert sum(p["stack"] for p in players.state()["state"]["players"]) == 2000
     expect(players.host.locator("#hand-flow, #start-hand, #confirm-deal")).to_have_count(0)
@@ -660,11 +673,25 @@ def test_settings_seat_removal_requires_confirmation(table, viewport):
     players.screenshot(host, f"{browser_name}-{viewport[0]}-host-manage-seats.png", full_page=False)
 
 
-def test_minimal_host_has_full_width_seats_and_collapsible_panels(table):
+@pytest.mark.parametrize("player_count", [2, 6, 10])
+def test_minimal_host_has_full_width_seats_and_collapsible_panels(table, player_count):
     browser_name, players = table
-    players.create()
-    for name in ["Alice", "Bob", "Carol", "Drew", "Eli", "Frank"]:
-        players.join(name)
+    players.create(stack=9_999_999_999)
+    names = [
+        "Alexandria-Montgomery Jr",
+        "Bob",
+        "Carol",
+        "Drew",
+        "Eli",
+        "Frank",
+        "Gail",
+        "Hal",
+        "Ira",
+        "Jo",
+    ]
+    for name in names[:player_count]:
+        players.join(name, stack=9_999_999_999)
+    expect(players.host.locator("#host-subtitle")).to_be_hidden()
     players.start_hand()
     expect(players.host.locator("#round-name")).to_have_text("PRE-FLOP")
     expect(players.host.locator("#join-sidebar")).to_be_hidden()
@@ -679,29 +706,41 @@ def test_minimal_host_has_full_width_seats_and_collapsible_panels(table):
     sizes = players.host.evaluate("""() => ({
         name:parseFloat(getComputedStyle(document.querySelector('.seat-person strong')).fontSize),
         stack:parseFloat(getComputedStyle(document.querySelector('.table-stack')).fontSize),
-        committed:parseFloat(getComputedStyle(document.querySelector('.table-contribution')).fontSize)
+        committed:parseFloat(getComputedStyle(document.querySelector('.table-contribution')).fontSize),
+        bet:parseFloat(getComputedStyle(document.querySelector('.table-bet')).fontSize)
     })""")
     assert sizes["name"] >= 24 and sizes["stack"] >= 30 and sizes["committed"] >= 28
-    expect(players.host.locator(".table-bet")).to_have_count(0)
+    assert sizes["bet"] >= 28
+    expect(players.host.locator(".table-bet")).to_have_count(player_count)
     expect(players.host.locator(".player-table thead th")).to_have_text(
-        ["SEAT / PLAYER", "STACK", "COMMITTED", "STATUS"]
+        ["SEAT / PLAYER", "STACK", "BET", "COMMITTED", "STATUS"]
     )
+    expect(players.host.locator("#host-subtitle")).to_be_hidden()
+    expect(players.host.locator("#players-panel .section-index")).to_have_count(0)
     expect(players.host.locator(".manage-player")).to_have_count(0)
     expect(players.host.locator("[data-manage]")).to_have_count(0)
-    committed_color = (
-        players.pages[0].locator("#committed-amount").evaluate("el => getComputedStyle(el).color")
+    for page, bet, committed in [
+        (players.host, ".table-bet", ".committed-value"),
+        (players.pages[0], "#bet-amount", "#committed-amount"),
+    ]:
+        blue, amber = [
+            page.locator(selector).first.evaluate(
+                "el => getComputedStyle(el).color.match(/\\d+/g).map(Number)"
+            )
+            for selector in [bet, committed]
+        ]
+        assert blue[2] > blue[1] > blue[0]
+        assert amber[0] > amber[1] > amber[2]
+    assert players.host.locator(".player-table-wrap").evaluate(
+        "el => el.scrollWidth <= el.clientWidth"
     )
-    assert (
-        players.host.locator(".committed-value").first.evaluate("el => getComputedStyle(el).color")
-        == "rgb(0, 0, 0)"
-    )
-    assert (
-        players.pages[0].locator("#bet-amount").evaluate("el => getComputedStyle(el).color")
-        != committed_color
+    assert players.host.locator("#players-list td").evaluate_all(
+        "cells => cells.every(cell => cell.scrollWidth <= cell.clientWidth)"
     )
     last_seat = players.host.locator("#players-list tr").last.bounding_box()
-    assert last_seat["y"] + last_seat["height"] <= 900
-    players.screenshot(players.host, f"{browser_name}-host-six-seats.png")
+    if player_count <= 6:
+        assert last_seat["y"] + last_seat["height"] <= 900
+    players.screenshot(players.host, f"{browser_name}-host-{player_count}-seats.png")
     players.host.locator("#join-toggle").click()
     expect(players.host.locator("#join-sidebar")).to_be_visible()
     expect(players.host.locator("#join-toggle")).to_have_attribute("aria-expanded", "true")
@@ -883,7 +922,7 @@ def test_host_changes_blinds_for_next_hand_without_changing_live_actions(table):
     players.host.locator("#big-blind").fill("20")
     players.host.locator("#save-settings").click()
     expect(players.host.locator("#settings-sidebar")).to_be_hidden()
-    expect(players.host.locator("#host-subtitle")).to_contain_text("Next hand: 10 / 20")
+    expect(players.host.locator("#host-subtitle")).to_be_hidden()
     players.host.locator("#undo-button").click()
     players.host.locator("#host-confirm-yes").click()
     expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
