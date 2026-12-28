@@ -1930,7 +1930,7 @@ dialog::backdrop {
 .history-list li {
   font-size:13px;
 }
-/* Native dialogs keep the main layout full width when either drawer is closed. */
+/* Native dialogs keep the main layout full width when drawers are closed. */
 .side-panel {
   position:fixed;
   inset:0 0 0 auto;
@@ -1970,6 +1970,14 @@ dialog::backdrop {
 .side-panel .icon-button {
   min-width:44px;
   min-height:44px;
+}
+.side-panel .history-list {
+  padding:0;
+  margin-top:20px;
+}
+.side-panel .history-list li {
+  align-items:baseline;
+  overflow-wrap:anywhere;
 }
 .side-panel .join-panel {
   padding:0;
@@ -2101,15 +2109,22 @@ dialog::backdrop {
 }
 @media(max-width:500px) {
   .host-header {
-    padding:0 14px;
+    padding:12px 14px;
     gap:9px;
+    height:auto;
+    min-height:68px;
+    flex-wrap:wrap;
   }
   .host-panels {
     gap:5px;
+    order:1;
+    width:100%;
+    margin-left:0;
   }
   .host-panels button {
     padding:8px;
     font-size:9px;
+    flex:1;
   }
   .host-header .wordmark {
     font-size:24px;
@@ -2117,7 +2132,7 @@ dialog::backdrop {
   .host-header .connection-pill {
     font-size:7px;
     padding:6px;
-    margin-left:0;
+    margin-left:auto;
   }
   .hand-flow {
     flex-direction:row;

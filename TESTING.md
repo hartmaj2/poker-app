@@ -2,6 +2,27 @@
 
 Tested on Apple Silicon macOS with Python 3.13.16, Playwright 1.66.1, Chromium and WebKit.
 
+## Host history sidebar — 2026-12-28
+
+History now opens only through the top-bar **History** button, using the same closed-by-default sidebar as joining and settings. The main screen retains the pot, hand flow and full-width seats. History keeps the latest 14 actions in newest-first order and updates while open. Narrow headers place the three panel buttons on a second row.
+
+Targeted Chromium and WebKit checks passed: **4 passed, 34 deselected in 13.99s**. They verify the pre-game empty state, closed-by-default history, live updates from phone actions, saved history after refresh, unchanged game revision when inspecting history, and unchanged seat width. All six existing viewports cover header and sidebar bounds, ×/Escape/outside-click closing, `aria-expanded` and focus returning to History. WebKit required explicit focus restoration in the shared sidebar close handler. Desktop, small portrait and landscape screenshots were visually inspected.
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/private/tmp/poker-playwright .venv/bin/python -m pytest -q tests/test_browser.py -k 'minimal_host or host_history'
+```
+
+Existing host management, blind scheduling, seating settings and lobby/end/reset checks also passed in both browsers: **8 passed, 30 deselected in 44.56s**. Together, **12 targeted browser tests passed**. Ruff lint, formatting and `git diff --check` passed.
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/private/tmp/poker-playwright .venv/bin/python -m pytest -q tests/test_browser.py -k '(host or lobby) and not (minimal_host or host_history)'
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+git diff --check
+```
+
+The initial sandboxed browser launch was blocked by macOS process permissions; the reported browser results use an approved run outside that sandbox. Tests use disposable databases and leave the runtime game untouched. The full suite was not rerun for this host UI change; earlier results remain below.
+
 ## Player status and committed total above the divider — 2026-12-27
 
 The player status (including Your turn) sits on the left and Committed sits on the right, both above the horizontal divider with 10px of spacing below the row. Committed remains 14px with a muted label and amber amount. Buttons stay below the divider.
@@ -102,9 +123,9 @@ The engine suite includes 80 reproducible seeds running five complete hands each
 - Undo restores pending card instructions and the preceding betting state. Legacy saved manual-dealing pauses migrate into the new confirmation flow; older automatic-flow saves infer their already-exposed board.
 - Browser tests select tied winners, edit and review payouts, confirm side pots on an all-in dealer's phone, and start the next hand on the incoming dealer's phone. Host settlement remains covered as a fallback.
 
-The 36 browser tests use independent host/player contexts and real local Uvicorn servers. Scoreboards and numeric overlays cover **320×568, 375×667, 390×844, 430×932, 844×390 and 1440×900**. Additional dealer-popup checks cover small portrait and landscape screens, dismiss/reopen, refresh, offline confirmation blocking and reconnection. Tests verify page scrolling, number overflow, control bounds and JavaScript errors.
+The 38 browser tests use independent host/player contexts and real local Uvicorn servers. Scoreboards and numeric overlays cover **320×568, 375×667, 390×844, 430×932, 844×390 and 1440×900**. Additional dealer-popup checks cover small portrait and landscape screens, dismiss/reopen, refresh, offline confirmation blocking and reconnection. Tests verify page scrolling, number overflow, control bounds and JavaScript errors.
 
-Existing coverage includes betting rules, chip accounting, blind scheduling, per-pot eligibility, odd chips, out-of-turn actions, all-in confirmations, host management, pause, undo, recovery, collapsible host panels and session reset. Host tests verify full-width seats, enlarged names/stacks/committed amounts, closed-by-default sidebars, sidebar closing controls, QR loading and six visible seats at 1440×900.
+Existing coverage includes betting rules, chip accounting, blind scheduling, per-pot eligibility, odd chips, out-of-turn actions, all-in confirmations, host management, pause, undo, recovery, collapsible host panels and session reset. Host tests verify full-width seats, enlarged names/stacks/committed amounts, closed-by-default joining/history/settings sidebars, sidebar closing controls, QR loading and six visible seats at 1440×900. History checks also cover live updates, focus return and responsive header controls.
 
 Screenshots are saved in the ignored `artifacts/` directory. Dealer instructions at 320×568 and 844×390, single-pot payout review, and side-pot payout review were visually inspected. Single-pot previews show each award once; multiple-pot previews include per-pot awards and totals. Normal scoreboards show stack, street bet and whole-hand committed chips, with a separate action area below.
 

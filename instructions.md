@@ -545,8 +545,9 @@ The host dashboard runs primarily on the laptop.
 
 Prioritize easily readable game state. Keep the existing total-pot
 display, enlarge the seats with prominent names, stacks and bets,
-and retain history. Do not show housekeeping content or a separate
-pot-breakdown widget. Joining QR and settings must be in collapsible,
+and make history available only through its top-bar button. Do not show
+housekeeping content or a separate pot-breakdown widget. Joining QR,
+history and settings must be in collapsible,
 closed-by-default sidebars that do not reserve main-screen space.
 
 Display prominently:
@@ -567,7 +568,7 @@ Also display:
 - Folded and all-in states
 - Connection status
 - Individual pots and eligibility only during showdown settlement
-- Recent action history
+- Recent action history through the top-bar History sidebar only
 
 Examples of action history:
 
@@ -595,6 +596,8 @@ Provide host controls for:
 - Ending a game
 - Starting a new game
 - Displaying the joining QR code in a collapsible sidebar
+- Inspecting recent actions in a matching History sidebar, opened only
+  through the top bar and closed with ×, Escape or an outside click
 
 Allow the host to play from a separate phone as an ordinary player.
 
@@ -940,7 +943,8 @@ The task is complete when:
 - The dealer can settle showdown pots and the incoming dealer can start the next hand from a phone.
 - All-in runouts require confirmation of each remaining board street.
 - Dealer permissions are server-validated and never grant administrative controls.
-- QR and blind settings are in collapsible sidebars.
+- QR, history and blind settings are in closed-by-default sidebars opened
+  from the top bar; history does not appear on the main screen.
 - Blinds can be adjusted during play, effective from the next hand.
 - Winners can be selected manually.
 - Chips are distributed correctly.

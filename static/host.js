@@ -67,7 +67,6 @@ function render(next) {
   $('#blind-effective').textContent = !created || lobby || ended ? 'Choose the blinds for your table.' : complete ? 'These blinds apply when you start the next hand.' : `Changes apply from hand ${state.hand_number + 1}. This hand keeps ${stakes}.`;
   renderSeating();
   $('#players-panel').hidden = !created;
-  $('#activity-panel').hidden = !created;
   $('#host-top-actions').hidden = !created || ended;
   $('#pause-button').hidden = lobby;
   $('#undo-button').hidden = lobby;
@@ -89,7 +88,9 @@ function render(next) {
     return `<tr class="${active ? 'acting-row' : ''}"><td><div class="seat-cell"><span class="seat-number">${String(index + 1).padStart(2,'0')}</span>${order}<div class="seat-person"><strong>${esc(p.name)}</strong><span class="presence ${p.connected ? 'online' : ''}"><span class="live-dot"></span>${p.connected ? 'Connected' : 'Disconnected'}</span></div><span class="badges">${lobby ? dealerButton : badges(p)}</span></div></td><td class="table-stack">${n(p.stack)}</td><td class="table-contribution"><span class="committed-value">${n(p.contribution)}</span></td><td><span class="status-pill ${active ? 'active' : ''}">${status}</span></td><td><button class="manage-player" data-manage="${p.id}" aria-label="Manage ${esc(p.name)}">···</button></td></tr>`;
   }).join('');
   renderFlow();
-  $('#history-list').innerHTML = state.history.slice(-14).reverse().map((line, i) => `<li><span class="activity-dot ${i === 0 ? 'latest' : ''}"></span><span>${esc(line)}</span></li>`).join('');
+  const history = created ? state.history.slice(-14).reverse() : [];
+  $('#history-empty').hidden = history.length > 0;
+  $('#history-list').innerHTML = history.map((line, i) => `<li><span class="activity-dot ${i === 0 ? 'latest' : ''}"></span><span>${esc(line)}</span></li>`).join('');
   $('#player-url').textContent = next.player_url.replace(/^http:\/\//, '');
   $('#player-url').href = next.player_url;
   const showdown = state.phase === 'showdown' && !state.cards_pending;
@@ -252,11 +253,16 @@ function openPanel(id) {
   updateDisabled();
 }
 $('#join-toggle').onclick = () => openPanel('join-sidebar');
+$('#history-toggle').onclick = () => openPanel('history-sidebar');
 $('#settings-toggle').onclick = () => openPanel('settings-sidebar');
 $('#create-table').onclick = () => openPanel('settings-sidebar');
 $$('[data-close-panel]').forEach(button => button.onclick = () => $(`#${button.dataset.closePanel}`).close());
 $$('.side-panel').forEach(panel => {
-  panel.addEventListener('close', () => $(`[aria-controls="${panel.id}"]`).setAttribute('aria-expanded', 'false'));
+  panel.addEventListener('close', () => {
+    const toggle = $(`[aria-controls="${panel.id}"]`);
+    toggle.setAttribute('aria-expanded', 'false');
+    if (!$$('.side-panel').some(other => other.open)) toggle.focus();
+  });
   panel.addEventListener('click', event => {
     const rect = panel.getBoundingClientRect();
     if (event.target === panel && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) panel.close();

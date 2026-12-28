@@ -504,9 +504,12 @@ def test_minimal_host_has_full_width_seats_and_collapsible_panels(table):
     players.host.locator("#start-hand").click()
     expect(players.host.locator("#round-name")).to_have_text("PRE-FLOP")
     expect(players.host.locator("#join-sidebar")).to_be_hidden()
+    expect(players.host.locator("#history-sidebar")).to_be_hidden()
     expect(players.host.locator("#settings-sidebar")).to_be_hidden()
-    expect(players.host.locator("#side-pots-panel, .table-notes, .sidebar-footer")).to_have_count(0)
-    expect(players.host.locator("#history-list")).to_be_visible()
+    expect(
+        players.host.locator("#side-pots-panel, #activity-panel, .table-notes, .sidebar-footer")
+    ).to_have_count(0)
+    expect(players.host.locator("#history-list")).to_be_hidden()
     width = players.host.locator("#players-panel").bounding_box()["width"]
     assert width >= 1250
     sizes = players.host.evaluate("""() => ({
@@ -550,6 +553,72 @@ def test_minimal_host_has_full_width_seats_and_collapsible_panels(table):
     players.host.locator("#join-toggle").click()
     players.host.mouse.click(10, 100)
     expect(players.host.locator("#join-sidebar")).to_be_hidden()
+
+
+def test_host_history_sidebar_updates_and_fits_viewports(table):
+    browser_name, players = table
+    host = players.host
+    toggle = host.get_by_role("button", name="HISTORY", exact=True)
+    sidebar = host.get_by_role("dialog", name="History", exact=True)
+    expect(host.locator("#history-list")).to_be_hidden()
+    toggle.click()
+    expect(sidebar).to_be_visible()
+    expect(host.locator("#history-empty")).to_be_visible()
+    host.get_by_role("button", name="Close history sidebar").click()
+    expect(toggle).to_be_focused()
+    players.create()
+    alice = players.join("Alice")
+    players.join("Bob")
+    players.start()
+    revision = players.state()["revision"]
+    panel_width = host.locator("#players-panel").bounding_box()["width"]
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(host.locator("#history-empty")).to_be_hidden()
+    expect(host.locator("#history-list li")).to_have_text(
+        list(reversed(players.state()["state"]["history"][-14:]))
+    )
+    assert host.locator("#players-panel").bounding_box()["width"] == panel_width
+    assert players.state()["revision"] == revision
+    # Independent phone actions keep the open history current.
+    alice.get_by_role("button", name="CALL 5", exact=True).click()
+    expect(host.locator("#history-list li").first).to_have_text("Alice calls 5")
+    expect(sidebar).to_be_visible()
+    for width, height in VIEWPORTS:
+        host.keyboard.press("Escape")
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        expect(toggle).to_be_focused()
+        host.set_viewport_size({"width": width, "height": height})
+        bounds = toggle.bounding_box()
+        assert bounds and bounds["x"] >= 0 and bounds["y"] >= 0
+        assert bounds["x"] + bounds["width"] <= width
+        assert bounds["y"] + bounds["height"] <= height
+        assert host.locator(".host-header").evaluate("el => el.scrollWidth <= el.clientWidth")
+        toggle.click()
+        expect(sidebar).to_be_visible()
+        assert sidebar.evaluate(
+            "el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth"
+        )
+        close = host.get_by_role("button", name="Close history sidebar").bounding_box()
+        assert close["y"] + close["height"] <= height
+        if width in (320, 844, 1440):
+            players.screenshot(
+                host, f"{browser_name}-host-history-{width}x{height}.png", full_page=False
+            )
+    host.mouse.click(10, 100)
+    expect(sidebar).to_be_hidden()
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(toggle).to_be_focused()
+    revision = players.state()["revision"]
+    host.reload()
+    expect(host.locator("#host-connection")).to_have_text("CONNECTED")
+    expect(host.locator("#history-sidebar")).to_be_hidden()
+    toggle.click()
+    expect(host.locator("#history-list li").first).to_have_text("Alice calls 5")
+    host.get_by_role("button", name="Close history sidebar").click()
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(toggle).to_be_focused()
+    assert players.state()["revision"] == revision
 
 
 def test_host_changes_blinds_for_next_hand_without_changing_live_actions(table):

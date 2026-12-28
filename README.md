@@ -2,7 +2,7 @@
 
 **Physical cards. Digital chips.** A complete local betting application for an in-person No-Limit Texas Hold’em game. One laptop hosts the table; each player’s phone shows their stack, street bet and total committed chips. Cards, dealing and hand evaluation stay at the physical table.
 
-The app supports 2–10 seats, configurable blinds and buy-ins, dealer-guided physical dealing and phone-led hand flow, full and short all-ins, reopening, side pots, split payouts, undo, rebuys, session recovery and restart recovery. The host screen prioritizes the total pot and large, full-width seats; joining and settings live in closed-by-default side panels. Everything runs locally. No accounts, CDNs, external APIs, virtual cards, real-money payments or internet connection are required during play.
+The app supports 2–10 seats, configurable blinds and buy-ins, dealer-guided physical dealing and phone-led hand flow, full and short all-ins, reopening, side pots, split payouts, undo, rebuys, session recovery and restart recovery. The host screen prioritizes the total pot and large, full-width seats; joining, history and settings live in closed-by-default side panels. Everything runs locally. No accounts, CDNs, external APIs, virtual cards, real-money payments or internet connection are required during play.
 
 ## Requirements
 
@@ -73,9 +73,11 @@ During showdown only, the dealer sees eligible players’ names and pot amounts 
 
 ## Host screen, blinds and seating
 
-The main screen contains the total-pot/round/current-bet/hand display, the current actor, enlarged seats with readable names, stacks and committed totals, and recent history. Each seat has one **Committed** column for its whole-hand contribution, using plain black text. There is no separate per-seat Bet column. Pot eligibility and individual pot amounts appear when needed for showdown winner selection and payout review.
+The main screen contains the total-pot/round/current-bet/hand display, the current actor, and enlarged seats with readable names, stacks and committed totals. Each seat has one **Committed** column for its whole-hand contribution, using plain black text. There is no separate per-seat Bet column. Pot eligibility and individual pot amounts appear when needed for showdown winner selection and payout review.
 
-Use **Join QR** to open the joining sidebar and **Settings** to edit blinds and seating. Both are closed by default, overlay the screen without shrinking the seats, and support ×, Escape and outside-click closing.
+Use the top-bar **Join QR**, **History** and **Settings** buttons to open their sidebars. All are closed by default, overlay the screen without shrinking the seats, and support ×, Escape and outside-click closing. Closing returns focus to the sidebar's top-bar button. On narrow screens the panel buttons share a second header row.
+
+History is available only through **History**. It shows the latest 14 actions, newest first, and updates as play continues while open. Before any activity, it shows an empty-state message. Opening or closing it does not change the game; refreshing closes it, and reopening shows the saved recent actions.
 
 Blinds can be changed **after play has started**. Open **Settings**, edit the small and big blinds, and choose **Save blinds**. During a live hand (including showdown), the change is scheduled for the **next hand**; every street in the current hand keeps its original blinds and minimum bet/raise rules. The toolbar and settings sidebar show current and scheduled values separately. Applying the current blind values cancels a scheduled change. Between hands, blind changes apply immediately to the next hand's setup. Starting that hand posts the updated blinds automatically.
 
@@ -164,7 +166,7 @@ poker/storage.py        SQLite initialization, sessions, snapshots, receipts
 poker/server.py         FastAPI HTTP/WS endpoints, authorization, command lock
 templates/*.html        player and authenticated host entry points
 static/player.js        phone scoreboard, dealer popups, keypad, wake lock
-static/host.js          readable host state, joining/settings sidebars, seating, settlement
+static/host.js          readable host state, joining/history/settings sidebars, seating, settlement
 static/common.js        shared transport, revision handling, formatting
 static/style.css        local responsive layouts
 tests/test_engine.py    rules, accounting and seeded simulations

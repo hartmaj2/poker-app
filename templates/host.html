@@ -15,6 +15,7 @@
     <span class="header-divider"></span><span class="header-caption">HOST</span>
     <nav class="host-panels" aria-label="Table panels">
       <button id="join-toggle" aria-controls="join-sidebar" aria-expanded="false">JOIN QR</button>
+      <button id="history-toggle" aria-controls="history-sidebar" aria-expanded="false">HISTORY</button>
       <button id="settings-toggle" aria-controls="settings-sidebar" aria-expanded="false">SETTINGS</button>
     </nav>
     <span id="host-connection" class="connection-pill">CONNECTING</span>
@@ -67,10 +68,6 @@
         <p class="panel-description">Deal any remaining community cards, then select the winner(s) from the physical hands.</p>
         <form id="showdown-form"><div id="pot-winners"></div><button class="positive" id="preview-payout" type="submit">PREVIEW PAYOUTS</button></form>
       </section>
-      <section id="activity-panel" class="host-panel activity-panel" hidden>
-        <div class="section-heading"><h2>History</h2><span class="section-index">RECENT ACTIONS</span></div>
-        <ol id="history-list" class="history-list"></ol>
-      </section>
     </div>
   </main>
   <dialog id="join-sidebar" class="side-panel" aria-labelledby="join-panel-title">
@@ -79,6 +76,14 @@
       <p>Connect to the same Wi-Fi and scan to join.</p>
       <div class="qr-frame"><img id="joining-qr" src="/api/qr.svg" alt="Scan this QR code to join the table" width="260" height="260"></div>
       <div class="join-address"><a id="player-url" href="/" target="_blank" rel="noopener"></a><button id="copy-url" aria-label="Copy player joining URL">COPY</button></div>
+    </section>
+  </dialog>
+  <dialog id="history-sidebar" class="side-panel" aria-labelledby="history-panel-title">
+    <div class="side-panel-header"><h2 id="history-panel-title">History</h2><button class="icon-button" data-close-panel="history-sidebar" aria-label="Close history sidebar">×</button></div>
+    <section aria-labelledby="history-description">
+      <p id="history-description" class="settings-hint">Recent actions · Newest first</p>
+      <p id="history-empty" class="settings-hint">No actions yet. Game activity will appear here.</p>
+      <ol id="history-list" class="history-list"></ol>
     </section>
   </dialog>
   <dialog id="settings-sidebar" class="side-panel" aria-labelledby="settings-panel-title">
