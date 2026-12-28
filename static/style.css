@@ -823,13 +823,14 @@ dialog::backdrop {
 .host-top-actions {
   display:flex;
   gap:8px;
-  margin-left:auto;
+  border-left:1px solid var(--line);
+  padding-left:16px;
   flex-shrink:0
 }
 .host-top-actions button {
-  font-size:9px;
-  min-height:38px;
-  padding:10px 12px
+  font-size:10px;
+  min-height:44px;
+  padding:10px 14px
 }
 .quiet-danger {
   color:#a25b4e
@@ -1728,15 +1729,20 @@ dialog::backdrop {
   height:68px;
   gap:20px;
 }
+.host-controls {
+  display:flex;
+  align-items:center;
+  gap:16px;
+  margin-left:auto;
+}
 .host-panels {
   display:flex;
   align-items:center;
   gap:8px;
-  margin-left:auto;
 }
 .host-panels button {
   font-size:10px;
-  min-height:38px;
+  min-height:44px;
   padding:10px 14px;
 }
 .host-main {
@@ -2052,9 +2058,18 @@ dialog::backdrop {
 @media(max-width:850px) {
   .host-header {
     gap:12px;
+    height:auto;
+    padding:12px 20px;
+    flex-wrap:wrap;
   }
   .host-header .header-divider,.host-header .header-caption {
     display:none;
+  }
+  .host-controls {
+    order:1;
+    width:100%;
+    margin-left:0;
+    justify-content:space-between;
   }
   .host-toolbar {
     flex-wrap:wrap;
@@ -2071,9 +2086,16 @@ dialog::backdrop {
   }
   .host-panels {
     gap:5px;
-    order:1;
     width:100%;
-    margin-left:0;
+  }
+  .host-controls {
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  .host-top-actions {
+    margin-left:auto;
+    border-left:0;
+    padding-left:0;
   }
   .host-panels button {
     padding:8px;

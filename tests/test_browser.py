@@ -436,12 +436,10 @@ def test_host_controls_undo_and_folded_state(table):
     )
     players.host.get_by_role("button", name="Choose Alice as dealer").click()
     players.start()
-    players.host.locator("#pause-button").click()
-    expect(alice.locator("#player-status")).to_have_text("GAME PAUSED")
-    expect(players.host.locator("#round-name")).to_have_text("PAUSED")
+    expect(players.host.locator("#pause-button")).to_have_count(0)
+    expect(players.host.locator(".host-header #undo-button")).to_be_visible()
+    expect(players.host.locator(".host-header #end-button")).to_be_visible()
     expect(players.host.locator("#hand-flow, #start-hand, #confirm-deal")).to_have_count(0)
-    expect(alice.locator("#player-actions button")).to_have_count(0)
-    players.host.locator("#pause-button").click()
     expect(alice.locator("#player-status")).to_have_text("YOUR TURN")
     alice.get_by_role("button", name="RAISE", exact=True).click()
     alice.locator("#wager-min").click()
@@ -799,7 +797,7 @@ def test_host_history_sidebar_updates_and_fits_viewports(table):
     alice.get_by_role("button", name="CALL 5", exact=True).click()
     expect(host.locator("#history-list li").first).to_have_text("Alice calls 5")
     expect(sidebar).to_be_visible()
-    for width, height in VIEWPORTS:
+    for width, height in [(501, 667), (600, 667), (851, 900), *VIEWPORTS]:
         host.keyboard.press("Escape")
         expect(toggle).to_have_attribute("aria-expanded", "false")
         expect(toggle).to_be_focused()
@@ -809,6 +807,16 @@ def test_host_history_sidebar_updates_and_fits_viewports(table):
         assert bounds["x"] + bounds["width"] <= width
         assert bounds["y"] + bounds["height"] <= height
         assert host.locator(".host-header").evaluate("el => el.scrollWidth <= el.clientWidth")
+        for button in host.locator(".host-header button").all():
+            bounds = button.bounding_box()
+            assert bounds and bounds["x"] >= 0 and bounds["y"] >= 0
+            assert bounds["x"] + bounds["width"] <= width
+            assert bounds["y"] + bounds["height"] <= height
+            assert bounds["height"] >= 44
+        if width in (320, 844, 1440):
+            players.screenshot(
+                host, f"{browser_name}-host-controls-{width}x{height}.png", full_page=False
+            )
         toggle.click()
         expect(sidebar).to_be_visible()
         assert sidebar.evaluate(

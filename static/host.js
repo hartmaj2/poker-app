@@ -73,7 +73,7 @@ function render(next) {
   if (!initializedSettings) { fillSettings(); initializedSettings = true; }
   const stakes = `${n(state.config.small_blind)} / ${n(state.config.big_blind)}`;
   const nextBlinds = state.pending_blinds ? `${n(state.pending_blinds.small_blind)} / ${n(state.pending_blinds.big_blind)}` : null;
-  $('#host-subtitle').hidden = created && !ended;
+  $('#host-toolbar').hidden = created && !ended;
   $('#host-subtitle').textContent = !created ? 'Create a game to get started.' : ended ? 'Game ended · Final stacks' : '';
   $('#empty-table').hidden = created;
   $('#resume-banner').hidden = !next.recovery_required;
@@ -87,9 +87,7 @@ function render(next) {
   renderSeating();
   $('#players-panel').hidden = !created;
   $('#host-top-actions').hidden = !created || ended;
-  $('#pause-button').hidden = lobby;
   $('#undo-button').hidden = lobby;
-  $('#pause-button').textContent = state.paused ? 'RESUME' : 'PAUSE';
   $('#undo-button').dataset.unavailable = String(!state.can_undo || next.recovery_required);
   $('#game-metrics').hidden = !created || lobby;
   $('#total-pot').textContent = n(state.total_pot);
@@ -183,7 +181,6 @@ $('#save-seating').onclick = async () => {
   }
 };
 $('#resume-button').onclick = () => command('resume_saved');
-$('#pause-button').onclick = () => command('pause', {value: !state.paused});
 $('#undo-button').onclick = async () => { if (await confirm('Undo the last action?', 'The complete state before the last action will be restored.', 'UNDO ACTION')) await command('undo_action', {confirmed:true}); };
 $('#end-button').onclick = async () => { if (await confirm('End this game?', 'Any wagers in an unfinished hand will be returned to their contributors. Final stacks remain visible.', 'END GAME')) await command('end', {confirmed:true}); };
 $('#players-list').onclick = async event => {
