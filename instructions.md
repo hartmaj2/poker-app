@@ -569,6 +569,7 @@ Also display:
 - Connection status
 - Individual pots and eligibility only during showdown settlement
 - Recent action history through the top-bar History sidebar only
+  (latest 30 non-administrative events, newest first, scrollable)
 
 Examples of action history:
 
@@ -597,7 +598,9 @@ Provide host controls for:
 - Starting a new game
 - Displaying the joining QR code in a collapsible sidebar
 - Inspecting recent actions in a matching History sidebar, opened only
-  through the top bar and closed with ×, Escape or an outside click
+  through the top bar and closed with ×, Escape or an outside click;
+  hide host administrative actions and show the latest 30 remaining events
+  with scrolling when needed
 
 Allow the host to play from a separate phone as an ordinary player.
 
@@ -637,7 +640,9 @@ Do not silently cross completed-hand boundaries.
 
 Require host confirmation for destructive actions.
 
-Record administrative corrections in the action history.
+Record administrative corrections internally, but hide host administrative
+actions from the displayed History sidebar. Gameplay through host fallback
+controls remains visible.
 
 ## 13. Persistence and reconnection
 

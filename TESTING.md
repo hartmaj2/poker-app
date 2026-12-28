@@ -2,7 +2,22 @@
 
 Tested on Apple Silicon macOS with Python 3.13.16, Playwright 1.66.1, Chromium and WebKit.
 
-## Host history sidebar — 2026-12-28
+## Minimal history with 30 events — 2026-12-28
+
+History now hides host administrative actions and shows the latest 30 remaining events, newest first. Filtering happens before the display limit. Administrative messages stay in the saved game internally; player joins, gameplay, dealer confirmations, returns and payouts remain visible, including gameplay through host fallback controls. The existing sidebar scrolls vertically when needed.
+
+Targeted Chromium and WebKit checks passed: **4 passed, 36 deselected in 9.81s**. They verify all existing administrative message formats are hidden, an administrative-only history shows the empty state, more than 30 administrative entries cannot crowd out gameplay, exactly the latest 30 visible events appear in order, and a player named **Host** remains visible. Scrolling reaches the oldest displayed event without horizontal overflow, and inspecting the mocked history leaves the saved game unchanged. Existing history checks still cover live phone actions, refresh, six viewports, close controls, focus return and full-width seats.
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/private/tmp/poker-playwright .venv/bin/python -m pytest -q tests/test_browser.py -k 'host_history'
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+git diff --check
+```
+
+Ruff lint, formatting and whitespace checks passed. Browser checks used disposable databases and simulated HTTP/WebSocket histories for filtering and scrolling. The full suite was not rerun for this display-only change.
+
+## Previous host history sidebar — 2026-12-28
 
 History now opens only through the top-bar **History** button, using the same closed-by-default sidebar as joining and settings. The main screen retains the pot, hand flow and full-width seats. History keeps the latest 14 actions in newest-first order and updates while open. Narrow headers place the three panel buttons on a second row.
 
@@ -123,7 +138,7 @@ The engine suite includes 80 reproducible seeds running five complete hands each
 - Undo restores pending card instructions and the preceding betting state. Legacy saved manual-dealing pauses migrate into the new confirmation flow; older automatic-flow saves infer their already-exposed board.
 - Browser tests select tied winners, edit and review payouts, confirm side pots on an all-in dealer's phone, and start the next hand on the incoming dealer's phone. Host settlement remains covered as a fallback.
 
-The 38 browser tests use independent host/player contexts and real local Uvicorn servers. Scoreboards and numeric overlays cover **320×568, 375×667, 390×844, 430×932, 844×390 and 1440×900**. Additional dealer-popup checks cover small portrait and landscape screens, dismiss/reopen, refresh, offline confirmation blocking and reconnection. Tests verify page scrolling, number overflow, control bounds and JavaScript errors.
+The 40 browser tests use independent host/player contexts and real local Uvicorn servers. Scoreboards and numeric overlays cover **320×568, 375×667, 390×844, 430×932, 844×390 and 1440×900**. Additional dealer-popup checks cover small portrait and landscape screens, dismiss/reopen, refresh, offline confirmation blocking and reconnection. Tests verify page scrolling, number overflow, control bounds and JavaScript errors.
 
 Existing coverage includes betting rules, chip accounting, blind scheduling, per-pot eligibility, odd chips, out-of-turn actions, all-in confirmations, host management, pause, undo, recovery, collapsible host panels and session reset. Host tests verify full-width seats, enlarged names/stacks/committed amounts, closed-by-default joining/history/settings sidebars, sidebar closing controls, QR loading and six visible seats at 1440×900. History checks also cover live updates, focus return and responsive header controls.
 

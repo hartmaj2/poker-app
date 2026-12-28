@@ -4,6 +4,7 @@ Run with: pytest -m browser. Browser binaries are installed separately.
 Screenshots are written to artifacts/ (never committed).
 """
 
+import json
 import socket
 import threading
 import time
@@ -567,6 +568,9 @@ def test_host_history_sidebar_updates_and_fits_viewports(table):
     host.get_by_role("button", name="Close history sidebar").click()
     expect(toggle).to_be_focused()
     players.create()
+    toggle.click()
+    expect(host.locator("#history-empty")).to_be_visible()
+    host.get_by_role("button", name="Close history sidebar").click()
     alice = players.join("Alice")
     players.join("Bob")
     players.start()
@@ -576,7 +580,14 @@ def test_host_history_sidebar_updates_and_fits_viewports(table):
     expect(toggle).to_have_attribute("aria-expanded", "true")
     expect(host.locator("#history-empty")).to_be_hidden()
     expect(host.locator("#history-list li")).to_have_text(
-        list(reversed(players.state()["state"]["history"][-14:]))
+        [
+            "Dealer confirms hole cards dealt",
+            "Bob posts big blind 10",
+            "Alice posts small blind 5",
+            "Hand 1 — pre-flop",
+            "Bob joins with 1,000",
+            "Alice joins with 1,000",
+        ]
     )
     assert host.locator("#players-panel").bounding_box()["width"] == panel_width
     assert players.state()["revision"] == revision
@@ -619,6 +630,72 @@ def test_host_history_sidebar_updates_and_fits_viewports(table):
     expect(toggle).to_have_attribute("aria-expanded", "false")
     expect(toggle).to_be_focused()
     assert players.state()["revision"] == revision
+
+
+def test_host_history_filters_administration_before_limit_and_scrolls(table):
+    browser_name, players = table
+    players.create()
+    host = players.host
+    original = players.state()
+    payload = deepcopy(original)
+    administrative = [
+        "Host updated game settings",
+        "Host sets blinds to 5 / 10",
+        "Host sets next-hand blinds to 10 / 20",
+        "Host removes Alice; cash-out 1,000",
+        "Host updates clockwise seating order",
+        "Host schedules clockwise seating order for next hand",
+        "Host cancels next-hand seating change",
+        "Host selects Alice as initial dealer",
+        "Host rebuy: Alice +100 → 1,100",
+        "Host stack correction: Alice -100 → 1,000",
+        "Host: Alice sits out",
+        "Host: Alice returns",
+        "Host pauses game",
+        "Host resumes game",
+        "Host resumes saved game after server restart",
+        "Host issues session recovery for Alice",
+        "Host's next-hand blind settings preserved through undo",
+        "Host's next-hand seating order preserved through undo",
+        "Host undoes last action",
+        "Host ends game; unfinished wagers returned to contributors; stacks are final cash-outs",
+        "Clockwise seating order changes for next hand",
+        "Blinds change to 10 / 20",
+    ]
+    host.route_web_socket(
+        "**/ws?host=true", lambda socket: socket.send(json.dumps({"type": "state", **payload}))
+    )
+    host.route("**/api/state?host=true", lambda route: route.fulfill(json=payload))
+    payload["state"]["history"] = administrative
+    host.reload()
+    host.locator("#history-toggle").click()
+    expect(host.locator("#history-empty")).to_be_visible()
+    expect(host.locator("#history-list li")).to_have_count(0)
+    # More than 30 administrative events must not crowd gameplay out of the list.
+    gameplay = [f"Alice raises to {amount}" for amount in range(10, 45)] + [
+        "Host joins with 1,000",
+        "Host checks",
+        "Dealer confirms flop cards dealt",
+        "Alice receives uncalled return 10",
+        "Alice receives 100",
+        "Hand 1 complete",
+    ]
+    payload["state"]["history"] = gameplay + administrative * 2
+    host.reload()
+    host.set_viewport_size({"width": 390, "height": 568})
+    host.locator("#history-toggle").click()
+    events = host.locator("#history-list li")
+    expect(events).to_have_text(list(reversed(gameplay[-30:])))
+    expect(host.locator("#history-empty")).to_be_hidden()
+    sidebar = host.locator("#history-sidebar")
+    assert sidebar.evaluate("el => el.scrollHeight > el.clientHeight")
+    sidebar.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+    expect(events.last).to_be_in_viewport()
+    assert sidebar.evaluate("el => el.scrollWidth <= el.clientWidth")
+    players.screenshot(host, f"{browser_name}-host-history-scrolled.png", full_page=False)
+    host.keyboard.press("Escape")
+    expect(sidebar).to_be_hidden()
+    assert players.state() == original
 
 
 def test_host_changes_blinds_for_next_hand_without_changing_live_actions(table):

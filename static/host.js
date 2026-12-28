@@ -3,6 +3,26 @@ import {$, $$, api, Connection, escapeHTML as esc, number as n} from './common.j
 let data, state, selectedPlayer, preview, selectedWinners, initializedSettings = false, busy = false;
 let seatingOrder = [], seatingEdited = false;
 const phaseNames = {lobby: 'LOBBY', preflop: 'PRE-FLOP', flop: 'FLOP', turn: 'TURN', river: 'RIVER', showdown: 'SHOWDOWN', complete: 'HAND COMPLETE', ended: 'GAME ENDED'};
+// Match administrative message formats, so a player named "Host" stays visible.
+const administrativeHistory = [
+  /^Host updated game settings$/,
+  /^Host sets (?:next-hand )?blinds to [\d,]+ \/ [\d,]+$/,
+  /^Host removes .+; cash-out [\d,]+$/,
+  /^Host updates clockwise seating order$/,
+  /^Host schedules clockwise seating order for next hand$/,
+  /^Host cancels next-hand seating change$/,
+  /^Host selects .+ as initial dealer$/,
+  /^Host (?:rebuy|stack correction): .+ [+-][\d,]+ → [\d,]+$/,
+  /^Host: .+ (?:sits out|returns)$/,
+  /^Host (?:pauses|resumes) game$/,
+  /^Host resumes saved game after server restart$/,
+  /^Host issues session recovery for .+$/,
+  /^Host's next-hand (?:blind settings|seating order) preserved through undo$/,
+  /^Host undoes last action$/,
+  /^Host ends game; unfinished wagers returned to contributors; stacks are final cash-outs$/,
+  /^Clockwise seating order changes for next hand$/,
+  /^Blinds change to [\d,]+ \/ [\d,]+$/,
+];
 const connection = new Connection({host: true, onState: render, onConnection: online => {
   $('#host-connection').textContent = online ? 'CONNECTED' : 'RECONNECTING';
   $('#host-connection').classList.toggle('offline', !online);
@@ -88,7 +108,7 @@ function render(next) {
     return `<tr class="${active ? 'acting-row' : ''}"><td><div class="seat-cell"><span class="seat-number">${String(index + 1).padStart(2,'0')}</span>${order}<div class="seat-person"><strong>${esc(p.name)}</strong><span class="presence ${p.connected ? 'online' : ''}"><span class="live-dot"></span>${p.connected ? 'Connected' : 'Disconnected'}</span></div><span class="badges">${lobby ? dealerButton : badges(p)}</span></div></td><td class="table-stack">${n(p.stack)}</td><td class="table-contribution"><span class="committed-value">${n(p.contribution)}</span></td><td><span class="status-pill ${active ? 'active' : ''}">${status}</span></td><td><button class="manage-player" data-manage="${p.id}" aria-label="Manage ${esc(p.name)}">···</button></td></tr>`;
   }).join('');
   renderFlow();
-  const history = created ? state.history.slice(-14).reverse() : [];
+  const history = created ? state.history.filter(line => !administrativeHistory.some(pattern => pattern.test(line))).slice(-30).reverse() : [];
   $('#history-empty').hidden = history.length > 0;
   $('#history-list').innerHTML = history.map((line, i) => `<li><span class="activity-dot ${i === 0 ? 'latest' : ''}"></span><span>${esc(line)}</span></li>`).join('');
   $('#player-url').textContent = next.player_url.replace(/^http:\/\//, '');
