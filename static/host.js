@@ -123,7 +123,7 @@ function render(next) {
 
 function renderFlow() {
   const flow = $('#hand-flow'), active = state.players.filter(p => !p.sitting_out && p.stack > 0);
-  flow.hidden = !data.created || data.recovery_required || state.phase === 'ended' || (state.phase === 'showdown' && !state.cards_pending);
+  flow.hidden = !data.created || data.recovery_required || state.phase === 'ended' || (state.phase === 'showdown' && !state.cards_pending) || (!betweenHands() && !state.paused && !state.cards_pending);
   $('#flow-actions').innerHTML = '';
   $('#flow-label').textContent = 'NEXT UP';
   if (betweenHands()) {
@@ -140,12 +140,6 @@ function renderFlow() {
     $('#flow-description').textContent = `${playerName(state.dealer)} · ${state.dealer_task?.detail || ''}`;
     $('#flow-actions').innerHTML = '<button class="positive" id="confirm-deal">CARDS DEALT</button>';
     $('#confirm-deal').onclick = () => command('confirm_deal');
-  } else {
-    $('#flow-label').textContent = 'ACTION ON';
-    $('#flow-title').textContent = playerName(state.actor);
-    $('#flow-description').textContent = 'Waiting for their bet.';
-    $('#flow-actions').innerHTML = '<button id="resolve-turn">RESOLVE TURN</button>';
-    $('#resolve-turn').onclick = resolveTurn;
   }
 }
 
@@ -289,18 +283,6 @@ $$('.side-panel').forEach(panel => {
   });
 });
 
-async function resolveTurn() {
-  const actor = state.actor, actions = state.actor_actions, revision = data.revision;
-  const action = actions.check ? 'check' : 'call';
-  // Host chooses an explicit action; a missing player is never timed out.
-  const allInCall = actions.call === state.players.find(p => p.id === actor)?.stack;
-  const checkOrCall = await confirm(`Resolve ${playerName(actor)}’s turn`, `Choose ${actions.check ? 'check' : `call ${n(actions.call)}${allInCall ? ' (all-in)' : ''}`} on this player’s behalf, or cancel to choose fold.`, actions.check ? 'CHECK FOR PLAYER' : allInCall ? 'CONFIRM ALL-IN CALL' : 'CALL FOR PLAYER');
-  if (revision !== data.revision) return;
-  if (checkOrCall) await command('act', {player_id:actor, action, confirmed:true});
-  else if (await confirm('Fold this player?', `Explicitly fold ${playerName(actor)} on their behalf.`, 'FOLD FOR PLAYER')) {
-    if (revision === data.revision) await command('act', {player_id:actor, action:'fold'});
-  }
-}
 $('#showdown-form').onsubmit = async event => {
   event.preventDefault(); error();
   selectedWinners = {};

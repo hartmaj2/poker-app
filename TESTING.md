@@ -2,6 +2,20 @@
 
 Tested on Apple Silicon macOS with Python 3.13.16, Playwright 1.66.1, Chromium and WebKit.
 
+## Remove the host action banner — 2026-12-28
+
+Removed the separate **ACTION ON** banner and **Resolve turn** button during betting. The seat table still highlights the current actor with **TO ACT**. Start-hand controls, pause instructions, dealer confirmations and hand-complete prompts remain available.
+
+Targeted Chromium and WebKit checks passed: **10 passed, 30 deselected in 44.73s**. They cover the full hand through split payout, host layout and sidebars, lobby/end/reset, and dealer-popup refresh and reconnection behavior.
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/private/tmp/poker-playwright .venv/bin/python -m pytest -q tests/test_browser.py -k 'minimal_host or complete_hand_join_to_split_payout or dealer_popup_reopens or lobby_end_reset' --tb=short
+```
+
+Additional one-off checks passed in both browsers for banner and button absence across all six existing viewports, the table indicator following a phone action, pause/resume, dealer prompts returning between streets, refresh during betting and the hand-complete prompt. The desktop screenshot was visually inspected. These checks used disposable databases and left the runtime game untouched.
+
+Ruff lint, formatting and whitespace checks passed. Browser checks required an approved run outside the macOS sandbox after the initial sandboxed browser launch was blocked. The full suite was not rerun for this UI removal.
+
 ## Minimal history with 30 events — 2026-12-28
 
 History now hides host administrative actions and shows the latest 30 remaining events, newest first. Filtering happens before the display limit. Administrative messages stay in the saved game internally; player joins, gameplay, dealer confirmations, returns and payouts remain visible, including gameplay through host fallback controls. The existing sidebar scrolls vertically when needed.
